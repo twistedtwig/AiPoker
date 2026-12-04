@@ -1,5 +1,3 @@
-using AiPoker.Games.Cards;
-
 namespace AiPoker.Games.Cards.Tests;
 
 public class DeckTests
