@@ -1,0 +1,3 @@
+[*.cs]
+dotnet_naming_rule.async_methods_suffix.severity = none
+dotnet_diagnostic.CA1707.severity = none

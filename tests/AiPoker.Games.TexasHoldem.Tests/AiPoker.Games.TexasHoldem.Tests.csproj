@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AiPoker.Games.TexasHoldem\AiPoker.Games.TexasHoldem.csproj" />
+  </ItemGroup>
+</Project>

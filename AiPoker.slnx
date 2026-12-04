@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AiPoker.Games.Abstractions/AiPoker.Games.Abstractions.csproj" />
+    <Project Path="src/AiPoker.Games.Cards/AiPoker.Games.Cards.csproj" />
+    <Project Path="src/AiPoker.Games.TexasHoldem/AiPoker.Games.TexasHoldem.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AiPoker.Games.Cards.Tests/AiPoker.Games.Cards.Tests.csproj" />
+    <Project Path="tests/AiPoker.Games.TexasHoldem.Tests/AiPoker.Games.TexasHoldem.Tests.csproj" />
+  </Folder>
+</Solution>

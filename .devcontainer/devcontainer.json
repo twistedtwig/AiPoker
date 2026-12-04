@@ -1,0 +1,46 @@
+{
+  "name": ".NET 10 Development",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+
+  "mounts": [
+    // Claude CLI config
+    "source=${localEnv:USERPROFILE}/.claude,target=/root/.claude,type=bind,consistency=cached",
+    // Cached NuGet packages
+    "source=${localEnv:USERPROFILE}/.nuget/packages,target=/root/.nuget/packages,type=bind,consistency=cached",
+    // AWS config
+    "source=${localEnv:USERPROFILE}/.aws,target=/root/.aws,type=bind,consistency=cached"
+  ],
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csharp",
+        "ms-dotnettools.csdevkit",
+        "anthropic.claude-code"
+      ],
+      "settings": {
+        "dotnet.server.useOmnisharp": false,
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "terminal.integrated.profiles.linux": {
+          "bash": {
+            "path": "/bin/bash"
+          }
+        }
+      }
+    }
+  },
+
+  "remoteUser": "root",
+
+  // Prsto.Playwright target - defaults to the locally running app
+  "containerEnv": {
+    "BASE_URL": "${localEnv:PRSTO_BASE_URL:https://localhost:44300}",
+    "PRSTO_TARGET_ENVIRONMENT": "${localEnv:PRSTO_TARGET_ENVIRONMENT:Development}"
+  },
+
+  "remoteEnv": {
+    "PATH": "/root/.local/bin:${containerEnv:PATH}"
+  }
+}

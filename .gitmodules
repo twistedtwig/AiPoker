@@ -1,0 +1,6 @@
+[submodule "external/hoh-Architecture"]
+	path = external/hoh-Architecture
+	url = https://github.com/twistedtwig/hoh-Architecture
+[submodule "external/AutoValidator"]
+	path = external/AutoValidator
+	url = https://github.com/twistedtwig/AutoValidator

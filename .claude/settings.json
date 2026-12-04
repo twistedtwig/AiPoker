@@ -1,0 +1,19 @@
+{
+  "forceLoginMethod": "claudeai",
+  "forceLoginOrgUUID": "49ef2284-0e5c-4558-af42-33602683a221",
+  "permissions": {
+    "defaultMode": "plan",
+    "allow": [
+      "Bash(dotnet build:*)",
+      "Bash(dotnet restore:*)",
+      "Bash(dotnet test:*)",
+      "Bash(ls:*)",
+      "Bash(grep:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(find:*)"
+    ],
+    "deny": [
+      "Bash(dotnet run:*)"
+    ]
+  }
+}

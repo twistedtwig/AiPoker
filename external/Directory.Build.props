@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops MSBuild walking up to the aiPoker root props: submodules build with their own settings. -->
+</Project>
