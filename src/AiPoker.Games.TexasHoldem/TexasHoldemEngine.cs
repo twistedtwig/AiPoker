@@ -8,7 +8,7 @@ namespace AiPoker.Games.TexasHoldem;
 
 public sealed record TexasHoldemStartResult(bool Success, string? Error, TexasHoldemHandState? State, IReadOnlyList<GameEvent> Events);
 
-public sealed record TexasHoldemStepResult(bool Success, string? Error, IReadOnlyList<GameEvent> Events)
+public sealed record TexasHoldemStepResult(bool Success, string? Error, IReadOnlyList<GameEvent> Events, PlayerAction? AppliedAction = null)
 {
     public static TexasHoldemStepResult Failure(string error)
     {
@@ -251,7 +251,7 @@ public sealed class TexasHoldemEngine
         };
 
         AdvanceAction(state, events, player.SeatNumber);
-        return new TexasHoldemStepResult(true, null, events);
+        return new TexasHoldemStepResult(true, null, events, action);
     }
 
     private static ActionOptions BuildActionOptions(TexasHoldemHandState state, HandPlayerState player)

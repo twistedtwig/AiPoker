@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AiPoker.Domain\AiPoker.Domain.csproj" />
+    <ProjectReference Include="..\AiPoker.Contracts\AiPoker.Contracts.csproj" />
+    <ProjectReference Include="..\AiPoker.Games.Abstractions\AiPoker.Games.Abstractions.csproj" />
+    <ProjectReference Include="..\..\external\hoh-Architecture\framework\HoH.Architecture.Scaffolding\HoH.Architecture.Scaffolding.csproj" />
+    <ProjectReference Include="..\..\external\AutoValidator\src\AutoValidator.Extensions.DependencyInjection\AutoValidator.Extensions.DependencyInjection.csproj" />
+  </ItemGroup>
+</Project>

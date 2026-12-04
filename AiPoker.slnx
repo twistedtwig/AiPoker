@@ -1,10 +1,21 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="external/AutoValidator/src/AutoValidator.Extensions.DependencyInjection/AutoValidator.Extensions.DependencyInjection.csproj" />
+    <Project Path="external/AutoValidator/src/AutoValidator/AutoValidator.csproj" />
+    <Project Path="external/hoh-Architecture/framework/HoH.Architecture.CQRS/HoH.Architecture.CQRS.csproj" />
+    <Project Path="external/hoh-Architecture/framework/HoH.Architecture.Scaffolding/HoH.Architecture.Scaffolding.csproj" />
+    <Project Path="external/hoh-Architecture/framework/HoH.Architecture.Shared/HoH.Architecture.Shared.csproj" />
+    <Project Path="src/AiPoker.Api/AiPoker.Api.csproj" />
+    <Project Path="src/AiPoker.Application/AiPoker.Application.csproj" />
+    <Project Path="src/AiPoker.Contracts/AiPoker.Contracts.csproj" />
+    <Project Path="src/AiPoker.Domain/AiPoker.Domain.csproj" />
     <Project Path="src/AiPoker.Games.Abstractions/AiPoker.Games.Abstractions.csproj" />
     <Project Path="src/AiPoker.Games.Cards/AiPoker.Games.Cards.csproj" />
     <Project Path="src/AiPoker.Games.TexasHoldem/AiPoker.Games.TexasHoldem.csproj" />
+    <Project Path="src/AiPoker.Infrastructure/AiPoker.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AiPoker.Api.IntegrationTests/AiPoker.Api.IntegrationTests.csproj" />
     <Project Path="tests/AiPoker.Games.Cards.Tests/AiPoker.Games.Cards.Tests.csproj" />
     <Project Path="tests/AiPoker.Games.TexasHoldem.Tests/AiPoker.Games.TexasHoldem.Tests.csproj" />
   </Folder>

@@ -157,6 +157,6 @@ public sealed class TexasHoldemGameEngine : ICardGameEngine
             return GameStepResult.Failure(result.Error ?? "The action was rejected.", originalStateJson);
         }
 
-        return new GameStepResult(true, null, SerializeState(state), result.Events);
+        return new GameStepResult(true, null, SerializeState(state), result.Events, result.AppliedAction);
     }
 }
