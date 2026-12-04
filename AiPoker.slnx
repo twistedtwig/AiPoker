@@ -2,6 +2,9 @@
   <Folder Name="/samples/">
     <Project Path="samples/AiPoker.SampleBot/AiPoker.SampleBot.csproj" />
   </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="external/AutoValidator/src/AutoValidator.Extensions.DependencyInjection/AutoValidator.Extensions.DependencyInjection.csproj" />
     <Project Path="external/AutoValidator/src/AutoValidator/AutoValidator.csproj" />
