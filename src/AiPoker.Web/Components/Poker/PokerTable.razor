@@ -1,0 +1,97 @@
+@using System.Globalization
+
+<div class="poker-table-wrapper">
+    <div class="poker-table">
+        <div class="felt">
+            <div class="table-centre">
+                <div class="community-cards">
+                    @foreach (var card in CommunityCards)
+                    {
+                        <PlayingCard Code="@card" />
+                    }
+                    @for (var index = CommunityCards.Count; index < 5; index++)
+                    {
+                        <div class="playing-card card-slot"></div>
+                    }
+                </div>
+                @if (Hand is not null)
+                {
+                    <div class="pots">
+                        @if (Hand.Pots is { Count: > 1 } pots)
+                        {
+                            @for (var index = 0; index < pots.Count; index++)
+                            {
+                                <span class="pot">@(index == 0 ? "Main pot" : $"Side pot {index}") <ChipAmount Amount="@pots[index].Amount" /></span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="pot">Pot <ChipAmount Amount="@Hand.PotTotal" /></span>
+                        }
+                    </div>
+                    <div class="hand-info small">
+                        Hand #@Hand.HandNumber &middot; @Hand.Street
+                        @if (Hand.SeatToActNumber is { } seatToAct && !Hand.IsComplete)
+                        {
+                            <span> &middot; seat @seatToAct to act <TurnCountdown DeadlineUtc="ActionDeadlineUtc" /></span>
+                        }
+                    </div>
+                }
+                else if (Table.NextHandStartsUtc is not null)
+                {
+                    <div class="hand-info small">Next hand in <TurnCountdown DeadlineUtc="Table.NextHandStartsUtc" /></div>
+                }
+                else
+                {
+                    <div class="hand-info small">Waiting for players (at least @Table.MinimumPlayers sitting in)</div>
+                }
+            </div>
+        </div>
+        @foreach (var position in SeatLayout.FindPositions(Table.MaximumSeats, Table.MySeatNumber))
+        {
+            var seat = FindSeat(position.SeatNumber);
+            <div class="seat-slot" style="left: @Percent(position.LeftPercent); top: @Percent(position.TopPercent);">
+                <SeatView Seat="seat"
+                          Player="@Hand?.GetPlayer(seat.SeatNumber)"
+                          Markers="@SeatMarkers.GetMarkers(Hand, seat.SeatNumber)"
+                          IsMine="@(Table.MySeatNumber == seat.SeatNumber)"
+                          IsToAct="@(Hand is { IsComplete: false } && Hand.SeatToActNumber == seat.SeatNumber)"
+                          CanTakeSeat="@CanTakeSeat"
+                          IsBusy="IsBusy"
+                          OnTakeSeat="OnTakeSeat" />
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableDetailDto Table { get; set; } = default!;
+
+    [Parameter]
+    public HandView? Hand { get; set; }
+
+    [Parameter]
+    public DateTimeOffset? ActionDeadlineUtc { get; set; }
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnTakeSeat { get; set; }
+
+    private IReadOnlyList<string> CommunityCards => Hand?.CommunityCards ?? [];
+
+    private bool CanTakeSeat => Table.MySeatNumber is null && Table.IsOpen;
+
+    private SeatDto FindSeat(int seatNumber)
+    {
+        return Table.Seats.FirstOrDefault(seat => seat.SeatNumber == seatNumber)
+            ?? new SeatDto(Guid.Empty, seatNumber, true, null, null, false, 0, "Empty");
+    }
+
+    private static string Percent(double value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    }
+}

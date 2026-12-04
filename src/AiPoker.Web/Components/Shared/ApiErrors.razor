@@ -1,0 +1,21 @@
+@if (Result is { IsSuccess: false } failed)
+{
+    <div class="alert alert-danger api-errors" role="alert">
+        @foreach (var message in failed.FindErrorMessages())
+        {
+            <div>@message</div>
+        }
+        @if (failed.IsUnauthorized)
+        {
+            <div class="mt-2"><a href="@AuthenticationEndpoints.BuildLoginUrl(ReturnUrl)" class="alert-link">Sign in again</a></div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public ApiResult? Result { get; set; }
+
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+}

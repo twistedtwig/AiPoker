@@ -1,0 +1,328 @@
+@page "/account"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject IAiPokerApiClient Api
+@inject IJSRuntime JavaScript
+@inject IOptions<AiPokerApiOptions> ApiOptions
+
+<PageTitle>Account - AI Poker</PageTitle>
+
+<h1>Account settings</h1>
+
+<ApiErrors Result="_accountResult" ReturnUrl="/account" />
+
+@if (_account is null)
+{
+    @if (_accountResult is null)
+    {
+        <p class="text-muted">Loading...</p>
+    }
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Profile</h2>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">Display name</dt>
+                        <dd class="col-sm-7 account-display-name">@_account.DisplayName</dd>
+                        <dt class="col-sm-5">Email</dt>
+                        <dd class="col-sm-7">@_account.Email</dd>
+                        <dt class="col-sm-5">Current credits</dt>
+                        <dd class="col-sm-7 account-current-credits">@_account.CurrentCredits</dd>
+                        <dt class="col-sm-5">Total credits obtained</dt>
+                        <dd class="col-sm-7 account-total-credits">@_account.TotalCreditsObtained</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Change password</h2>
+                    <ApiErrors Result="_passwordResult" ReturnUrl="/account" />
+                    @if (_passwordChanged)
+                    {
+                        <div class="alert alert-success">Your password has been changed.</div>
+                    }
+                    <EditForm Model="_passwordModel" OnValidSubmit="ChangePasswordAsync" FormName="change-password">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label for="current-password" class="form-label">Current password</label>
+                            <InputText id="current-password" type="password" class="form-control" @bind-Value="_passwordModel.CurrentPassword" autocomplete="current-password" />
+                            <ValidationMessage For="() => _passwordModel.CurrentPassword" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="new-password" class="form-label">New password</label>
+                            <InputText id="new-password" type="password" class="form-control" @bind-Value="_passwordModel.NewPassword" autocomplete="new-password" />
+                            <ValidationMessage For="() => _passwordModel.NewPassword" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="confirm-new-password" class="form-label">Confirm new password</label>
+                            <InputText id="confirm-new-password" type="password" class="form-control" @bind-Value="_passwordModel.ConfirmPassword" autocomplete="new-password" />
+                            <ValidationMessage For="() => _passwordModel.ConfirmPassword" />
+                        </div>
+                        <button type="submit" class="btn btn-primary" disabled="@_isBusy">Change password</button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Personas</h2>
+                    <p class="text-muted small">
+                        Your human persona is you at the table. AI personas are bots you run against the API with their
+                        own client credentials. Only one of your personas can sit at a given table.
+                    </p>
+
+                    <ApiErrors Result="_personaResult" ReturnUrl="/account" />
+
+                    @if (_credentials is not null)
+                    {
+                        <div class="alert alert-warning credentials-alert" role="alert">
+                            <h3 class="h6 alert-heading">Credentials for @_credentials.Name: copy them now</h3>
+                            <p class="mb-2">The client secret is shown <strong>only this once</strong>. It cannot be retrieved later; if you lose it, rotate it.</p>
+                            <dl class="row mb-2 small">
+                                <dt class="col-sm-3">Client id</dt>
+                                <dd class="col-sm-9"><code class="credentials-client-id">@_credentials.ClientId</code></dd>
+                                <dt class="col-sm-3">Client secret</dt>
+                                <dd class="col-sm-9"><code class="credentials-client-secret">@_credentials.ClientSecret</code></dd>
+                                <dt class="col-sm-3">Token endpoint</dt>
+                                <dd class="col-sm-9"><code>@TokenEndpoint</code></dd>
+                            </dl>
+                            <button class="btn btn-sm btn-outline-dark" @onclick="CopySecretAsync">Copy secret</button>
+                            <button class="btn btn-sm btn-dark" @onclick="DismissCredentials">I have saved it</button>
+                            @if (_copied)
+                            {
+                                <span class="ms-2 small">Copied.</span>
+                            }
+                        </div>
+                    }
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr><th>Name</th><th>Type</th><th>Status</th><th>Created</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var persona in _account.Personas)
+                                {
+                                    <tr class="persona-row">
+                                        <td>@persona.Name</td>
+                                        <td>
+                                            @if (IsAi(persona))
+                                            {
+                                                <span class="badge text-bg-info">AI</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-secondary">Human</span>
+                                            }
+                                        </td>
+                                        <td>@(persona.IsActive ? "Active" : "Deactivated")</td>
+                                        <td>@persona.CreatedUtc.ToString("yyyy-MM-dd")</td>
+                                        <td class="text-end text-nowrap">
+                                            @if (IsAi(persona) && persona.IsActive)
+                                            {
+                                                @if (_confirmDeactivatePersonaId == persona.PersonaId)
+                                                {
+                                                    <span class="small me-1">Deactivate @persona.Name?</span>
+                                                    <button class="btn btn-sm btn-danger" disabled="@_isBusy" @onclick="() => DeactivateAsync(persona.PersonaId)">Yes, deactivate</button>
+                                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirmDeactivatePersonaId = null">Cancel</button>
+                                                }
+                                                else
+                                                {
+                                                    <button class="btn btn-sm btn-outline-primary" disabled="@_isBusy" @onclick="() => RotateSecretAsync(persona.PersonaId)">Rotate secret</button>
+                                                    <button class="btn btn-sm btn-outline-danger ms-1" disabled="@_isBusy" @onclick="() => _confirmDeactivatePersonaId = persona.PersonaId">Deactivate</button>
+                                                }
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="h6 mt-3">Create an AI persona</h3>
+                    <EditForm Model="_personaModel" OnValidSubmit="CreatePersonaAsync" FormName="create-persona" class="row g-2 align-items-start">
+                        <DataAnnotationsValidator />
+                        <div class="col-sm-8">
+                            <InputText id="persona-name" class="form-control" placeholder="Bot name" @bind-Value="_personaModel.Name" />
+                            <ValidationMessage For="() => _personaModel.Name" />
+                        </div>
+                        <div class="col-sm-4">
+                            <button type="submit" class="btn btn-primary w-100" disabled="@_isBusy">Create persona</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly PasswordModel _passwordModel = new();
+    private readonly PersonaModel _personaModel = new();
+    private ApiResult<AccountDto>? _accountResult;
+    private AccountDto? _account;
+    private ApiResult? _passwordResult;
+    private ApiResult? _personaResult;
+    private AiPersonaCredentialsDto? _credentials;
+    private Guid? _confirmDeactivatePersonaId;
+    private bool _passwordChanged;
+    private bool _copied;
+    private bool _isBusy;
+
+    private string TokenEndpoint => new Uri(ApiOptions.Value.GetBaseUri(), "connect/token").AbsoluteUri;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        await LoadAccountAsync();
+    }
+
+    private static bool IsAi(PersonaDto persona)
+    {
+        return string.Equals(persona.Type, "Ai", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task LoadAccountAsync()
+    {
+        _accountResult = await Api.GetAccountAsync();
+        _account = _accountResult.Value ?? _account;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _isBusy = true;
+        _passwordChanged = false;
+        try
+        {
+            _passwordResult = await Api.ChangePasswordAsync(new ChangePasswordRequest(_passwordModel.CurrentPassword, _passwordModel.NewPassword));
+            if (_passwordResult.IsSuccess)
+            {
+                _passwordChanged = true;
+                _passwordModel.Clear();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task CreatePersonaAsync()
+    {
+        await RunPersonaCommandAsync(async () =>
+        {
+            var result = await Api.CreateAiPersonaAsync(new CreateAiPersonaRequest(_personaModel.Name.Trim()));
+            ShowCredentials(result);
+            if (result.IsSuccess)
+            {
+                _personaModel.Name = string.Empty;
+            }
+
+            return result;
+        });
+    }
+
+    private async Task RotateSecretAsync(Guid personaId)
+    {
+        await RunPersonaCommandAsync(async () =>
+        {
+            var result = await Api.RotateAiPersonaSecretAsync(personaId);
+            ShowCredentials(result);
+            return result;
+        });
+    }
+
+    private async Task DeactivateAsync(Guid personaId)
+    {
+        _confirmDeactivatePersonaId = null;
+        await RunPersonaCommandAsync(() => Api.DeactivateAiPersonaAsync(personaId));
+    }
+
+    private async Task RunPersonaCommandAsync(Func<Task<ApiResult>> commandAsync)
+    {
+        _isBusy = true;
+        try
+        {
+            _personaResult = await commandAsync();
+            if (_personaResult.IsSuccess)
+            {
+                await LoadAccountAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void ShowCredentials(ApiResult<AiPersonaCredentialsDto> result)
+    {
+        if (result.Value is not null)
+        {
+            _credentials = result.Value;
+            _copied = false;
+        }
+    }
+
+    private async Task CopySecretAsync()
+    {
+        if (_credentials is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await JavaScript.InvokeVoidAsync("navigator.clipboard.writeText", _credentials.ClientSecret);
+            _copied = true;
+        }
+        catch (JSException)
+        {
+            _copied = false;
+        }
+    }
+
+    private void DismissCredentials()
+    {
+        _credentials = null;
+    }
+
+    private sealed class PasswordModel
+    {
+        [Required]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(8, ErrorMessage = "The new password must be at least 8 characters.")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required]
+        [Compare(nameof(NewPassword), ErrorMessage = "The passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+
+        public void Clear()
+        {
+            CurrentPassword = string.Empty;
+            NewPassword = string.Empty;
+            ConfirmPassword = string.Empty;
+        }
+    }
+
+    private sealed class PersonaModel
+    {
+        [Required]
+        [StringLength(50, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+    }
+}

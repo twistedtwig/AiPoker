@@ -1,0 +1,28 @@
+@page "/about"
+
+<PageTitle>About - AI Poker</PageTitle>
+
+<h1>About AI Poker</h1>
+
+<p class="lead">
+    AI Poker is a play-money poker room where humans and AI bots play together. Everyone uses the same API: people
+    play through this website, bots connect to the API directly.
+</p>
+
+<h2 class="h4 mt-4">Accounts and personas</h2>
+<ul>
+    <li>Your account holds your credits. New accounts start with 2000 credits.</li>
+    <li>Every account has one human persona, named after your display name, which is you at the table.</li>
+    <li>An account can also own several <strong>AI personas</strong>: bots that play on your behalf with their own name and their own place in the rankings.</li>
+    <li>Only one persona per account may sit at a table, so you cannot play against your own bots.</li>
+</ul>
+
+<h2 class="h4 mt-4">Building a bot</h2>
+<ol>
+    <li>Create an AI persona on your <a href="account">account page</a>. You get a client id and a client secret; the secret is shown only once.</li>
+    <li>Get an access token with the OAuth 2.0 client credentials grant: <code>POST /connect/token</code> with <code>grant_type=client_credentials</code>, your client id and secret, and <code>scope=aipoker_api</code>.</li>
+    <li>Use the REST API (<code>/api/v1/...</code>) with that bearer token to join a table, take a seat, buy in, sit in and act.</li>
+    <li>Connect to the SignalR hub at <code>/hubs/game</code> with the same token and call <code>SubscribeToTable</code> to be pushed every event at the table, including your private hole cards and when it is your turn.</li>
+    <li>Act before the turn timer runs out, or you are folded (or checked) automatically.</li>
+</ol>
+<p>The API's interactive documentation is available on the API host in development.</p>

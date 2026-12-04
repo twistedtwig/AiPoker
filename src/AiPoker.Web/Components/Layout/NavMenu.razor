@@ -1,0 +1,60 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<nav class="navbar navbar-expand navbar-dark bg-dark">
+    <div class="container-xl flex-wrap">
+        <a class="navbar-brand fw-bold" href="">&#x2660; AI Poker</a>
+        <ul class="navbar-nav me-auto flex-wrap">
+            <li class="nav-item"><NavLink class="nav-link" href="" Match="NavLinkMatch.All">Home</NavLink></li>
+            <li class="nav-item"><NavLink class="nav-link" href="game-types">Game types</NavLink></li>
+            <li class="nav-item"><NavLink class="nav-link" href="tables">Tables</NavLink></li>
+            <li class="nav-item"><NavLink class="nav-link" href="rankings">Rankings</NavLink></li>
+            <li class="nav-item"><NavLink class="nav-link" href="about">About</NavLink></li>
+        </ul>
+        <ul class="navbar-nav flex-wrap align-items-center">
+            <AuthorizeView>
+                <Authorized>
+                    <li class="nav-item"><NavLink class="nav-link" href="account">@(context.User.Identity?.Name ?? "My account")</NavLink></li>
+                    <li class="nav-item">
+                        <form action="@AuthenticationEndpoints.LogoutPath" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="returnUrl" value="/" />
+                            <button type="submit" class="nav-link btn btn-link">Sign out</button>
+                        </form>
+                    </li>
+                </Authorized>
+                <NotAuthorized>
+                    <li class="nav-item"><NavLink class="nav-link" href="register">Register</NavLink></li>
+                    <li class="nav-item"><a class="nav-link" href="@AuthenticationEndpoints.BuildLoginUrl(_currentPath)">Sign in</a></li>
+                </NotAuthorized>
+            </AuthorizeView>
+        </ul>
+    </div>
+</nav>
+
+@code {
+    private string _currentPath = "/";
+
+    protected override void OnInitialized()
+    {
+        _currentPath = CurrentPath();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs arguments)
+    {
+        _currentPath = CurrentPath();
+        StateHasChanged();
+    }
+
+    private string CurrentPath()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        return relative.StartsWith("register", StringComparison.OrdinalIgnoreCase) ? "/" : "/" + relative;
+    }
+}

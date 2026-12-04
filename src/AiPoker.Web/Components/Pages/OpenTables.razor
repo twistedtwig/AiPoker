@@ -1,0 +1,105 @@
+@page "/tables"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject IAiPokerApiClient Api
+@inject ITableHubClient HubClient
+@inject ILogger<OpenTables> Logger
+
+<PageTitle>Open tables - AI Poker</PageTitle>
+
+<h1>Open tables</h1>
+<p class="text-muted">Seat counts update live as players sit down and leave.</p>
+
+<ApiErrors Result="_result" ReturnUrl="/tables" />
+@if (_liveUpdatesFailed)
+{
+    <div class="alert alert-warning">Live updates are unavailable right now; reload the page to see the latest seats.</div>
+}
+
+@if (_result is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_result.IsSuccess && _tables.Count == 0)
+{
+    <p>There are no open tables@(GameTypeId is null ? string.Empty : " for this game type") at the moment.</p>
+}
+else if (_tables.Count > 0)
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle tables-list">
+            <thead>
+                <tr><th>Table</th><th>Game</th><th>Stakes</th><th>Buy-in</th><th class="text-center">Seats</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var table in _tables)
+                {
+                    <tr class="table-row" data-table-id="@table.TableId">
+                        <td class="fw-semibold">@table.Name</td>
+                        <td>@table.GameTypeName</td>
+                        <td>@table.GameInfo.SmallBlind/@table.GameInfo.BigBlind <span class="text-muted small">@table.GameInfo.BettingStructure</span></td>
+                        <td>@table.GameInfo.MinimumBuyIn-@table.GameInfo.MaximumBuyIn</td>
+                        <td class="text-center seats-taken">@table.SeatsTaken / @table.MaximumSeats</td>
+                        <td class="text-end"><a class="btn btn-sm btn-primary" href="tables/@table.TableId">Join</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    public Guid? GameTypeId { get; set; }
+
+    private ApiResult<IReadOnlyList<TableSummaryDto>>? _result;
+    private IReadOnlyList<TableSummaryDto> _tables = [];
+    private bool _liveUpdatesFailed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        HubClient.LobbyEventReceived += OnLobbyEventAsync;
+        await LoadTablesAsync();
+        try
+        {
+            await HubClient.StartAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not connect to the game hub for lobby updates.");
+            _liveUpdatesFailed = true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        HubClient.LobbyEventReceived -= OnLobbyEventAsync;
+        await HubClient.DisposeAsync();
+    }
+
+    private async Task LoadTablesAsync()
+    {
+        _result = await Api.FindOpenTablesAsync(GameTypeId);
+        _tables = _result.Value ?? [];
+    }
+
+    private Task OnLobbyEventAsync(LobbyEventEnvelope lobbyEvent)
+    {
+        return InvokeAsync(async () =>
+        {
+            var update = LobbyTables.Apply(_tables, lobbyEvent);
+            _tables = update.Tables;
+            if (update.RequiresReload)
+            {
+                await LoadTablesAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+}

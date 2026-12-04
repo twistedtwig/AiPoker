@@ -1,0 +1,22 @@
+<div class="card event-log">
+    <div class="card-header py-2">Table log</div>
+    <ul class="list-group list-group-flush event-log-entries">
+        @if (Entries.Count == 0)
+        {
+            <li class="list-group-item text-muted small">Nothing has happened yet.</li>
+        }
+        @for (var index = Entries.Count - 1; index >= 0; index--)
+        {
+            var entry = Entries[index];
+            <li class="list-group-item small event-log-entry">
+                <span class="text-muted me-1">@entry.OccurredUtc.ToLocalTime().ToString("HH:mm:ss")</span>@entry.Text
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    /// <summary>Oldest first; shown newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TableLogEntry> Entries { get; set; } = [];
+}

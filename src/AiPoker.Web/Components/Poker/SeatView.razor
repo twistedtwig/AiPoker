@@ -1,0 +1,102 @@
+<div class="seat @(Seat.IsFree ? "seat-free" : "seat-taken") @(IsMine ? "seat-mine" : null) @(IsToAct ? "seat-to-act" : null) @(Player?.HasFolded == true ? "seat-folded" : null)" data-seat="@Seat.SeatNumber">
+    @if (Seat.IsFree)
+    {
+        <div class="seat-number">Seat @Seat.SeatNumber</div>
+        @if (CanTakeSeat)
+        {
+            <button class="btn btn-sm btn-success take-seat" disabled="@IsBusy" @onclick="() => OnTakeSeat.InvokeAsync(Seat.SeatNumber)">Sit here</button>
+        }
+        else
+        {
+            <div class="seat-empty small">Empty</div>
+        }
+    }
+    else
+    {
+        <div class="seat-cards">
+            @if (Player is not null)
+            {
+                @if (Player.Cards is { Count: > 0 } cards)
+                {
+                    @foreach (var card in cards)
+                    {
+                        <PlayingCard Code="@card" Small="true" />
+                    }
+                }
+                else if (!Player.HasFolded)
+                {
+                    @for (var index = 0; index < Player.CardCount; index++)
+                    {
+                        <PlayingCard FaceDown="true" Small="true" />
+                    }
+                }
+            }
+        </div>
+        <div class="seat-plate">
+            <div class="seat-name text-truncate">
+                @Seat.PersonaName
+                @if (Seat.IsAi)
+                {
+                    <span class="badge ai-badge">AI</span>
+                }
+            </div>
+            <div class="seat-stack"><ChipAmount Amount="@(Player?.Stack ?? Seat.Stack)" /></div>
+            <div class="seat-status small">@StatusText &middot; seat @Seat.SeatNumber</div>
+        </div>
+        <div class="seat-markers">
+            @if (Markers.HasFlag(SeatMarker.Dealer))
+            {
+                <span class="marker marker-dealer" title="Dealer button">D</span>
+            }
+            @if (Markers.HasFlag(SeatMarker.SmallBlind))
+            {
+                <span class="marker marker-blind" title="Small blind">SB</span>
+            }
+            @if (Markers.HasFlag(SeatMarker.BigBlind))
+            {
+                <span class="marker marker-blind" title="Big blind">BB</span>
+            }
+        </div>
+        @if (Player is { StreetContribution: > 0 })
+        {
+            <div class="seat-bet"><ChipAmount Amount="@Player.StreetContribution" /></div>
+        }
+        @if (Player is { Winnings: > 0 })
+        {
+            <div class="seat-winnings badge text-bg-warning">+@Player.Winnings</div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SeatDto Seat { get; set; } = default!;
+
+    [Parameter]
+    public HandPlayerView? Player { get; set; }
+
+    [Parameter]
+    public SeatMarker Markers { get; set; }
+
+    [Parameter]
+    public bool IsMine { get; set; }
+
+    [Parameter]
+    public bool IsToAct { get; set; }
+
+    [Parameter]
+    public bool CanTakeSeat { get; set; }
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnTakeSeat { get; set; }
+
+    private string StatusText => Player switch
+    {
+        { HasFolded: true } => "folded",
+        { IsAllIn: true } => "all-in",
+        _ => SeatStatusText.Describe(Seat.Status),
+    };
+}

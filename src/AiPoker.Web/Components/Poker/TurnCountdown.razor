@@ -1,0 +1,24 @@
+@implements IDisposable
+@inject TimeProvider TimeProvider
+
+@if (Countdown.GetSecondsRemaining(DeadlineUtc, TimeProvider.GetUtcNow()) is { } seconds)
+{
+    <span class="turn-countdown badge @(seconds <= 5 ? "text-bg-danger" : "text-bg-secondary")">@seconds s</span>
+}
+
+@code {
+    private ITimer? _timer;
+
+    [Parameter]
+    public DateTimeOffset? DeadlineUtc { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _timer = TimeProvider.CreateTimer(timerState => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

@@ -1,0 +1,285 @@
+@page "/tables/{TableId:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using System.Text.Json
+@inject IAiPokerApiClient Api
+@inject ITableHubClient HubClient
+@inject NavigationManager Navigation
+@inject ILogger<Table> Logger
+
+<PageTitle>@(_table?.Name ?? "Table") - AI Poker</PageTitle>
+
+@if (_isLoading)
+{
+    <p class="text-muted">Joining the table...</p>
+}
+
+<ApiErrors Result="_loadResult" ReturnUrl="@($"/tables/{TableId}")" />
+
+@if (_table is not null)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-0">@_table.Name</h1>
+            <div class="text-muted small table-info">
+                @_table.GameTypeName &middot; @_table.GameInfo.BettingStructure &middot; blinds @_table.GameInfo.SmallBlind/@_table.GameInfo.BigBlind
+                &middot; buy-in @_table.GameInfo.MinimumBuyIn-@_table.GameInfo.MaximumBuyIn &middot; @_table.GameInfo.ActionTimeoutSeconds s to act
+            </div>
+        </div>
+        <button class="btn btn-outline-secondary leave-table" disabled="@_isBusy" @onclick="LeaveAsync">Leave table</button>
+    </div>
+
+    @if (_liveUpdatesFailed)
+    {
+        <div class="alert alert-warning">Live updates are unavailable, so the table will not update by itself. Reload the page to reconnect.</div>
+    }
+
+    <ApiErrors Result="_commandResult" ReturnUrl="@($"/tables/{TableId}")" />
+
+    <div class="row g-3">
+        <div class="col-xl-9">
+            <PokerTable Table="_table" Hand="_hand" ActionDeadlineUtc="_actionDeadlineUtc" IsBusy="_isBusy" OnTakeSeat="TakeSeatAsync" />
+
+            @if (MyActionOptions is { } options)
+            {
+                <div class="card my-turn border-warning mb-3">
+                    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                        <strong>Your turn</strong>
+                        <TurnCountdown DeadlineUtc="_actionDeadlineUtc" />
+                        <ActionControls Options="options" IsBusy="_isBusy" OnAction="ActAsync" />
+                    </div>
+                </div>
+            }
+
+            @if (MySeat is { } mySeat)
+            {
+                <SeatControls Seat="mySeat" GameInfo="_table.GameInfo" IsBusy="_isBusy"
+                              OnBuyIn="BuyInAsync" OnSitIn="SitInAsync" OnSitOut="SitOutAsync" OnStandUp="StandUpAsync" />
+            }
+            else
+            {
+                <p class="text-muted watching">You are watching this table. Pick a free seat to play.</p>
+            }
+        </div>
+        <div class="col-xl-3">
+            <EventLog Entries="_log" />
+        </div>
+    </div>
+}
+
+@code {
+    private const int MaximumLogEntries = 200;
+
+    private readonly List<TableLogEntry> _log = [];
+    private RefreshCoalescer _refresher = null!;
+    private TableDetailDto? _table;
+    private HandView? _hand;
+    private ApiResult? _loadResult;
+    private ApiResult? _commandResult;
+    private DateTimeOffset? _actionDeadlineUtc;
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _liveUpdatesFailed;
+
+    [Parameter]
+    public Guid TableId { get; set; }
+
+    private SeatDto? MySeat => _table?.MySeatNumber is { } seatNumber
+        ? _table.Seats.FirstOrDefault(seat => seat.SeatNumber == seatNumber)
+        : null;
+
+    private ActionOptions? MyActionOptions => _hand is { IsComplete: false, MyActionOptions: { } options }
+        && _table?.MySeatNumber is { } mySeatNumber
+        && _hand.SeatToActNumber == mySeatNumber
+            ? options
+            : null;
+
+    protected override void OnInitialized()
+    {
+        _refresher = new RefreshCoalescer(RefreshAsync);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        HubClient.TableEventReceived += OnTableEventAsync;
+        HubClient.Reconnected += OnReconnectedAsync;
+
+        var joinResult = await Api.JoinTableAsync(TableId);
+        _isLoading = false;
+        if (joinResult.Value is null)
+        {
+            _loadResult = joinResult;
+            return;
+        }
+
+        Apply(joinResult.Value);
+        await SubscribeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        HubClient.TableEventReceived -= OnTableEventAsync;
+        HubClient.Reconnected -= OnReconnectedAsync;
+        try
+        {
+            await HubClient.UnsubscribeFromTableAsync(TableId);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogDebug(exception, "Unsubscribing from table {TableId} failed.", TableId);
+        }
+
+        await HubClient.DisposeAsync();
+    }
+
+    private async Task SubscribeAsync()
+    {
+        try
+        {
+            await HubClient.StartAsync();
+            await HubClient.SubscribeToTableAsync(TableId);
+            _liveUpdatesFailed = false;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not subscribe to table {TableId}.", TableId);
+            _liveUpdatesFailed = true;
+            return;
+        }
+
+        await _refresher.RequestAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        var result = await Api.GetTableAsync(TableId);
+        if (result.Value is not null)
+        {
+            Apply(result.Value);
+            _loadResult = null;
+            return;
+        }
+
+        _loadResult = result;
+    }
+
+    private void Apply(TableDetailDto detail)
+    {
+        _table = detail;
+        _hand = HandViewReader.Read(detail.Hand);
+        _actionDeadlineUtc = detail.ActionDeadlineUtc;
+    }
+
+    private Task OnTableEventAsync(TableEventEnvelope envelope)
+    {
+        if (envelope.TableId != TableId)
+        {
+            return Task.CompletedTask;
+        }
+
+        return InvokeAsync(async () =>
+        {
+            var line = TableEventFormatter.Format(envelope);
+            if (line is not null)
+            {
+                AddLog(envelope.OccurredUtc, line);
+            }
+
+            if (envelope.EventType == TableEventTypes.TurnTimerStarted)
+            {
+                _actionDeadlineUtc = envelope.Payload.Deserialize<TurnTimerStartedPayload>(ApiJson.Options)?.DeadlineUtc ?? _actionDeadlineUtc;
+            }
+
+            StateHasChanged();
+            await _refresher.RequestAsync();
+            StateHasChanged();
+        });
+    }
+
+    private Task OnReconnectedAsync()
+    {
+        return InvokeAsync(async () =>
+        {
+            await SubscribeAsync();
+            StateHasChanged();
+        });
+    }
+
+    private void AddLog(DateTimeOffset occurredUtc, string text)
+    {
+        _log.Add(new TableLogEntry(occurredUtc, text));
+        if (_log.Count > MaximumLogEntries)
+        {
+            _log.RemoveRange(0, _log.Count - MaximumLogEntries);
+        }
+    }
+
+    private Task TakeSeatAsync(int seatNumber)
+    {
+        return RunCommandAsync(() => Api.TakeSeatAsync(TableId, seatNumber));
+    }
+
+    private Task BuyInAsync(long amount)
+    {
+        return RunCommandAsync(() => Api.BuyInAsync(TableId, amount));
+    }
+
+    private Task SitInAsync()
+    {
+        return RunCommandAsync(() => Api.SitInAsync(TableId));
+    }
+
+    private Task SitOutAsync()
+    {
+        return RunCommandAsync(() => Api.SitOutAsync(TableId));
+    }
+
+    private Task StandUpAsync()
+    {
+        return RunCommandAsync(() => Api.StandUpAsync(TableId));
+    }
+
+    private Task ActAsync(PlayerActionChoice choice)
+    {
+        return RunCommandAsync(() => Api.ActAsync(TableId, choice.ActionType, choice.Amount));
+    }
+
+    private async Task RunCommandAsync(Func<Task<ApiResult>> commandAsync)
+    {
+        _isBusy = true;
+        try
+        {
+            _commandResult = await commandAsync();
+            if (_commandResult.IsSuccess)
+            {
+                await _refresher.RequestAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task LeaveAsync()
+    {
+        _isBusy = true;
+        try
+        {
+            _commandResult = await Api.LeaveTableAsync(TableId);
+            if (_commandResult.IsSuccess)
+            {
+                Navigation.NavigateTo("tables");
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

@@ -1,0 +1,23 @@
+@if (!FaceDown && CardFace.TryParse(Code, out var face))
+{
+    <div class="playing-card face-up @(face.IsRed ? "card-red" : "card-black") @(Small ? "card-small" : null)" title="@face.Description" aria-label="@face.Description" data-card="@face.Code">
+        <span class="card-rank">@face.Rank</span>
+        <span class="card-suit">@face.SuitSymbol</span>
+    </div>
+}
+else
+{
+    <div class="playing-card card-back @(Small ? "card-small" : null)" aria-label="Face-down card"></div>
+}
+
+@code {
+    /// <summary>Card code such as "As" or "Td"; ignored when <see cref="FaceDown"/> is set.</summary>
+    [Parameter]
+    public string? Code { get; set; }
+
+    [Parameter]
+    public bool FaceDown { get; set; }
+
+    [Parameter]
+    public bool Small { get; set; }
+}

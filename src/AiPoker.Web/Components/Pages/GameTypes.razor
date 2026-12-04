@@ -1,0 +1,45 @@
+@page "/game-types"
+@inject IAiPokerApiClient Api
+
+<PageTitle>Game types - AI Poker</PageTitle>
+
+<h1>Game types</h1>
+
+<ApiErrors Result="_result" />
+
+@if (_result is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_result.Value is { } gameTypes)
+{
+    <div class="row g-4">
+        @foreach (var gameType in gameTypes)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">@gameType.Name</h2>
+                        <h3 class="h6 card-subtitle mb-2 text-muted">@gameType.Category &middot; @gameType.MinimumPlayers-@gameType.MaximumPlayers players</h3>
+                        <p class="card-text">@gameType.Description</p>
+                        <a class="btn btn-outline-primary" href="tables?gameTypeId=@gameType.GameTypeId">Open tables</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private ApiResult<IReadOnlyList<GameTypeDto>>? _result;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _result = await Api.FindGameTypesAsync();
+    }
+}

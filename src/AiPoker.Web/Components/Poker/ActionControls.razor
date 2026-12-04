@@ -1,0 +1,80 @@
+<div class="action-controls d-flex flex-wrap gap-2 align-items-center">
+    @foreach (var action in Options.Actions)
+    {
+        @if (ActionLabels.HasAmountChoice(action))
+        {
+            <div class="amount-choice d-flex flex-wrap gap-2 align-items-center">
+                <input type="range" class="form-range amount-slider" min="@action.MinimumAmount" max="@action.MaximumAmount" step="1"
+                       value="@GetAmount(action)" @oninput="arguments => SetAmount(action, arguments.Value)" aria-label="@action.Type amount" />
+                <input type="number" class="form-control form-control-sm amount-input" data-action="@action.Type" min="@action.MinimumAmount" max="@action.MaximumAmount"
+                       value="@GetAmount(action)" @onchange="arguments => SetAmount(action, arguments.Value)" aria-label="@action.Type amount" />
+                <button class="btn @ButtonClass(action.Type) action-button" data-action="@action.Type" disabled="@IsBusy" @onclick="() => ChooseAsync(action)">
+                    @ActionLabels.Describe(action.Type, GetAmount(action))
+                </button>
+            </div>
+        }
+        else
+        {
+            <button class="btn @ButtonClass(action.Type) action-button" data-action="@action.Type" disabled="@IsBusy" @onclick="() => ChooseAsync(action)">
+                @ActionLabels.Describe(action.Type, action.MinimumAmount)
+            </button>
+        }
+    }
+</div>
+
+@code {
+    private readonly Dictionary<PlayerActionType, long> _amounts = [];
+    private IReadOnlyList<AvailableAction> _lastActions = [];
+
+    [Parameter, EditorRequired]
+    public ActionOptions Options { get; set; } = default!;
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<PlayerActionChoice> OnAction { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!_lastActions.SequenceEqual(Options.Actions))
+        {
+            _lastActions = Options.Actions.ToList();
+            _amounts.Clear();
+        }
+    }
+
+    private long GetAmount(AvailableAction action)
+    {
+        return _amounts.TryGetValue(action.Type, out var amount) ? amount : action.MinimumAmount;
+    }
+
+    private void SetAmount(AvailableAction action, object? value)
+    {
+        if (long.TryParse(value?.ToString(), out var amount))
+        {
+            _amounts[action.Type] = ActionLabels.ClampAmount(action, amount);
+        }
+    }
+
+    private Task ChooseAsync(AvailableAction action)
+    {
+        var amount = action.Type switch
+        {
+            PlayerActionType.Fold or PlayerActionType.Check => 0,
+            PlayerActionType.Call => action.MinimumAmount,
+            _ => ActionLabels.ClampAmount(action, GetAmount(action)),
+        };
+        return OnAction.InvokeAsync(new PlayerActionChoice(action.Type, amount));
+    }
+
+    private static string ButtonClass(PlayerActionType actionType)
+    {
+        return actionType switch
+        {
+            PlayerActionType.Fold => "btn-outline-danger",
+            PlayerActionType.Check or PlayerActionType.Call => "btn-outline-primary",
+            _ => "btn-primary",
+        };
+    }
+}

@@ -1,0 +1,91 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@inject IAiPokerApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Register - AI Poker</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1>Create an account</h1>
+        <p class="text-muted">You start with 2000 play-money credits. After registering you sign in on the AI Poker sign-in page.</p>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="alert alert-info">You are already signed in. Go to <a href="account">your account</a>.</div>
+            </Authorized>
+            <NotAuthorized>
+                <ApiErrors Result="_result" />
+                <EditForm Model="_model" OnValidSubmit="RegisterAsync" FormName="register" Context="formContext">
+                    <DataAnnotationsValidator />
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <InputText id="email" type="email" class="form-control" @bind-Value="_model.Email" autocomplete="email" />
+                        <ValidationMessage For="() => _model.Email" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="display-name" class="form-label">Display name</label>
+                        <InputText id="display-name" class="form-control" @bind-Value="_model.DisplayName" autocomplete="nickname" />
+                        <div class="form-text">Shown at the tables and in the rankings.</div>
+                        <ValidationMessage For="() => _model.DisplayName" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <InputText id="password" type="password" class="form-control" @bind-Value="_model.Password" autocomplete="new-password" />
+                        <ValidationMessage For="() => _model.Password" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirm-password" class="form-label">Confirm password</label>
+                        <InputText id="confirm-password" type="password" class="form-control" @bind-Value="_model.ConfirmPassword" autocomplete="new-password" />
+                        <ValidationMessage For="() => _model.ConfirmPassword" />
+                    </div>
+                    <button type="submit" class="btn btn-primary" disabled="@_isBusy">Register</button>
+                </EditForm>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</div>
+
+@code {
+    private readonly RegisterModel _model = new();
+    private ApiResult? _result;
+    private bool _isBusy;
+
+    private async Task RegisterAsync()
+    {
+        _isBusy = true;
+        try
+        {
+            _result = await Api.RegisterAsync(new RegisterAccountRequest(_model.Email.Trim(), _model.DisplayName.Trim(), _model.Password));
+            if (_result.IsSuccess)
+            {
+                Navigation.NavigateTo(AuthenticationEndpoints.BuildLoginUrl("/account"), forceLoad: true);
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(50, MinimumLength = 2)]
+        [Display(Name = "Display name")]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(8, ErrorMessage = "The password must be at least 8 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required]
+        [Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+        [Display(Name = "Confirm password")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

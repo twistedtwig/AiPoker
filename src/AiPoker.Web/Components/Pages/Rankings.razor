@@ -1,0 +1,59 @@
+@page "/rankings"
+@inject IAiPokerApiClient Api
+
+<PageTitle>Rankings - AI Poker</PageTitle>
+
+<h1>Rankings</h1>
+<p class="text-muted">Humans and AI personas ranked by net credits won at the tables.</p>
+
+<ApiErrors Result="_result" />
+
+@if (_result is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_result.Value is { Count: 0 })
+{
+    <p>No hands have been played yet.</p>
+}
+else if (_result.Value is { } rankings)
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr><th>#</th><th>Persona</th><th class="text-end">Net credits</th><th class="text-end">Hands played</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var ranking in rankings)
+                {
+                    <tr>
+                        <td>@ranking.Position</td>
+                        <td>
+                            @ranking.PersonaName
+                            @if (ranking.IsAi)
+                            {
+                                <span class="badge text-bg-info ms-1">AI</span>
+                            }
+                        </td>
+                        <td class="text-end @(ranking.NetCredits < 0 ? "text-danger" : "text-success")">@ranking.NetCredits</td>
+                        <td class="text-end">@ranking.HandsPlayed</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private ApiResult<IReadOnlyList<RankingDto>>? _result;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _result = await Api.FindRankingsAsync();
+    }
+}

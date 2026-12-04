@@ -1,0 +1,59 @@
+<div class="card seat-controls">
+    <div class="card-body">
+        <h2 class="h6 card-title">Your seat: seat @Seat.SeatNumber &middot; stack @Seat.Stack &middot; @SeatStatusText.Describe(Seat.Status)</h2>
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label for="buy-in-amount" class="form-label small mb-1">Buy-in (@GameInfo.MinimumBuyIn-@GameInfo.MaximumBuyIn)</label>
+                <div class="input-group input-group-sm">
+                    <input id="buy-in-amount" type="number" class="form-control buy-in-amount" min="@GameInfo.MinimumBuyIn" max="@GameInfo.MaximumBuyIn" @bind="_buyInAmount" />
+                    <button class="btn btn-success buy-in" disabled="@IsBusy" @onclick="() => OnBuyIn.InvokeAsync(_buyInAmount)">Buy in</button>
+                </div>
+            </div>
+            @if (Seat.Status != "Playing")
+            {
+                <button class="btn btn-sm btn-primary sit-in" disabled="@IsBusy" @onclick="OnSitIn">Sit in</button>
+            }
+            else
+            {
+                <button class="btn btn-sm btn-outline-secondary sit-out" disabled="@IsBusy" @onclick="OnSitOut">Sit out</button>
+            }
+            <button class="btn btn-sm btn-outline-secondary stand-up" disabled="@IsBusy" @onclick="OnStandUp">Stand up</button>
+        </div>
+        <div class="form-text">Buy in with credits from your account, then sit in to be dealt into the next hand.</div>
+    </div>
+</div>
+
+@code {
+    private long _buyInAmount;
+    private Guid _lastSeatId;
+
+    [Parameter, EditorRequired]
+    public SeatDto Seat { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public GameSettingsSummary GameInfo { get; set; } = default!;
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<long> OnBuyIn { get; set; }
+
+    [Parameter]
+    public EventCallback OnSitIn { get; set; }
+
+    [Parameter]
+    public EventCallback OnSitOut { get; set; }
+
+    [Parameter]
+    public EventCallback OnStandUp { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_lastSeatId != Seat.SeatId)
+        {
+            _lastSeatId = Seat.SeatId;
+            _buyInAmount = Math.Clamp(GameInfo.MaximumBuyIn - Seat.Stack, GameInfo.MinimumBuyIn, Math.Max(GameInfo.MinimumBuyIn, GameInfo.MaximumBuyIn));
+        }
+    }
+}

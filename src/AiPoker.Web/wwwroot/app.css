@@ -1,0 +1,313 @@
+:root {
+    --felt: #1f7a4a;
+    --felt-dark: #145234;
+    --rail: #5b3a1e;
+}
+
+body {
+    background: #f4f6f8;
+}
+
+h1:focus {
+    outline: none;
+}
+
+.hero {
+    background: linear-gradient(135deg, var(--felt-dark), var(--felt));
+}
+
+.validation-message {
+    color: #b00020;
+}
+
+.invalid {
+    outline: 1px solid #b00020;
+}
+
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred.";
+    }
+
+/* Table layout */
+.poker-table-wrapper {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto 1rem;
+}
+
+.poker-table {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 1.15;
+    min-height: 420px;
+}
+
+.felt {
+    position: absolute;
+    inset: 11% 9%;
+    border-radius: 50% / 50%;
+    background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
+    border: 14px solid var(--rail);
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.table-centre {
+    text-align: center;
+    color: #fff;
+}
+
+.community-cards {
+    display: flex;
+    gap: 0.35rem;
+    justify-content: center;
+    margin-bottom: 0.5rem;
+}
+
+.pots {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    font-weight: 600;
+}
+
+.hand-info {
+    margin-top: 0.35rem;
+    opacity: 0.9;
+}
+
+.seat-slot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 150px;
+    z-index: 2;
+}
+
+/* Seats */
+.seat {
+    position: relative;
+    text-align: center;
+}
+
+.seat-free {
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px dashed #9aa5b1;
+    border-radius: 0.75rem;
+    padding: 0.5rem;
+}
+
+.seat-number {
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.seat-cards {
+    display: flex;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 2.8rem;
+    margin-bottom: -0.6rem;
+}
+
+.seat-plate {
+    background: #212529;
+    color: #fff;
+    border-radius: 0.75rem;
+    padding: 0.35rem 0.5rem;
+    border: 2px solid #343a40;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.seat-mine .seat-plate {
+    border-color: #0d6efd;
+}
+
+.seat-to-act .seat-plate {
+    border-color: #ffc107;
+    box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.6);
+}
+
+.seat-folded {
+    opacity: 0.55;
+}
+
+.seat-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.seat-status {
+    color: #adb5bd;
+}
+
+.ai-badge {
+    background: #6f42c1;
+    font-size: 0.65rem;
+    vertical-align: middle;
+}
+
+.seat-markers {
+    position: absolute;
+    top: 2.2rem;
+    right: -0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.marker {
+    display: inline-block;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    line-height: 1.5rem;
+    border-radius: 50%;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.marker-dealer {
+    background: #fff;
+    color: #000;
+}
+
+.marker-blind {
+    background: #0dcaf0;
+    color: #000;
+}
+
+.seat-bet {
+    margin-top: 0.25rem;
+    color: #fff;
+    font-weight: 600;
+}
+
+.seat-winnings {
+    margin-top: 0.25rem;
+}
+
+/* Cards */
+.playing-card {
+    width: 2.6rem;
+    height: 3.6rem;
+    border-radius: 0.35rem;
+    background: #fff;
+    border: 1px solid #ced4da;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+    user-select: none;
+}
+
+.playing-card.card-small {
+    width: 2rem;
+    height: 2.8rem;
+    font-size: 0.8rem;
+}
+
+.card-rank {
+    font-size: 1.05em;
+}
+
+.card-suit {
+    font-size: 1.25em;
+}
+
+.card-red {
+    color: #d32f2f;
+}
+
+.card-black {
+    color: #111;
+}
+
+.card-back {
+    background: repeating-linear-gradient(45deg, #b71c1c 0, #b71c1c 4px, #e53935 4px, #e53935 8px);
+    border: 2px solid #fff;
+}
+
+.card-slot {
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.35);
+    box-shadow: none;
+}
+
+/* Chips */
+.chip-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.chip {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    border: 2px dashed rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.chip-white {
+    background: #e9ecef;
+    border-color: #6c757d;
+}
+
+.chip-red {
+    background: #d32f2f;
+}
+
+.chip-green {
+    background: #2e7d32;
+}
+
+.chip-black {
+    background: #212121;
+}
+
+.chip-purple {
+    background: #6a1b9a;
+}
+
+/* Controls and log */
+.amount-slider {
+    width: 10rem;
+}
+
+.amount-input {
+    width: 6rem;
+}
+
+.buy-in-amount {
+    max-width: 7rem;
+}
+
+.event-log-entries {
+    max-height: 32rem;
+    overflow-y: auto;
+}
+
+@media (max-width: 991px) {
+    .seat-slot {
+        width: 120px;
+    }
+
+    .playing-card {
+        width: 2.1rem;
+        height: 3rem;
+    }
+}
