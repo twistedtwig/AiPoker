@@ -18,6 +18,6 @@ public static class ClaimsPrincipalExtensions
             throw new InvalidOperationException("Tokens cannot act as the system.");
         }
 
-        return new ActorContext(accountId, personaId, actorType);
+        return new ActorContext(accountId, personaId, actorType, user.IsInRole(AiPokerClaims.SystemAdminRole));
     }
 }

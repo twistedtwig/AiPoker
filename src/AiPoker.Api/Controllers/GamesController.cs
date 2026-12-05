@@ -1,4 +1,6 @@
+using AiPoker.Api.Auth;
 using AiPoker.Application.Common;
+using AiPoker.Application.Progression;
 using AiPoker.Application.Tables;
 using AiPoker.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -24,11 +26,41 @@ public sealed class GamesController : ApiControllerBase
         return result.Success ? Ok(result.Result.Items) : FromFailure(result);
     }
 
+    [HttpGet("areas")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IReadOnlyList<AreaDto>>> FindAreasAsync(CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.QueryAsync<FindAreasQuery, AreaList>(new FindAreasQuery(), cancellationToken);
+        return result.Success ? Ok(result.Result.Items) : FromFailure(result);
+    }
+
+    /// <summary>
+    /// Leaderboards. <c>metric</c>: Xp, PercentHandsWon, LargestPot or MostWon. <c>period</c>: AllTime, Year, Month, Week or Day
+    /// (the period containing <c>date</c>, today by default). Only hands in XP-earning areas count.
+    /// </summary>
     [HttpGet("rankings")]
     [AllowAnonymous]
-    public async Task<ActionResult<IReadOnlyList<RankingDto>>> FindRankingsAsync(CancellationToken cancellationToken)
+    public async Task<ActionResult<RankingListDto>> FindRankingsAsync(
+        [FromQuery] string metric = RankingMetrics.MostWon,
+        [FromQuery] string period = RankingPeriods.AllTime,
+        [FromQuery] Guid? gameTypeId = null,
+        [FromQuery] Guid? areaId = null,
+        [FromQuery] int? minimumLevel = null,
+        [FromQuery] int? maximumLevel = null,
+        [FromQuery] int? minimumHands = null,
+        [FromQuery] DateOnly? date = null,
+        [FromQuery] int count = 100,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _dispatcher.QueryAsync<FindRankingsQuery, RankingList>(new FindRankingsQuery(), cancellationToken);
-        return result.Success ? Ok(result.Result.Items) : FromFailure(result);
+        var query = new FindRankingsQuery(metric, period, gameTypeId, areaId, minimumLevel, maximumLevel, minimumHands, date, count);
+        return FromQuery(await _dispatcher.QueryAsync<FindRankingsQuery, RankingListDto>(query, cancellationToken));
+    }
+
+    /// <summary>A persona's public profile. XP progress and detailed statistics are included for your own personas only.</summary>
+    [HttpGet("personas/{personaId:guid}/profile")]
+    [Authorize]
+    public async Task<ActionResult<PersonaProfileDto>> GetPersonaProfileAsync(Guid personaId, CancellationToken cancellationToken)
+    {
+        return FromQuery(await _dispatcher.QueryAsync<GetPersonaProfileQuery, PersonaProfileDto>(new GetPersonaProfileQuery(User.GetActor(), personaId), cancellationToken));
     }
 }

@@ -4,7 +4,63 @@
 <PageTitle>Rankings - AI Poker</PageTitle>
 
 <h1>Rankings</h1>
-<p class="text-muted">Humans and AI personas ranked by net credits won at the tables.</p>
+<p class="text-muted">Humans and AI personas ranked side by side. Pick what to rank by and narrow it down with the filters.</p>
+
+<form class="row g-2 align-items-end mb-3 ranking-filters" @onsubmit="LoadRankingsAsync" @onsubmit:preventDefault>
+    <div class="col-sm-6 col-md-3 col-lg-2">
+        <label for="ranking-metric" class="form-label small mb-1">Rank by</label>
+        <select id="ranking-metric" class="form-select form-select-sm" @bind="_metric" @bind:after="LoadRankingsAsync">
+            @foreach (var metric in RankingMetrics.All)
+            {
+                <option value="@metric">@RankingLabels.DescribeMetric(metric)</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3 col-lg-2">
+        <label for="ranking-period" class="form-label small mb-1">Period</label>
+        <select id="ranking-period" class="form-select form-select-sm" @bind="_period" @bind:after="LoadRankingsAsync">
+            @foreach (var period in RankingPeriods.All)
+            {
+                <option value="@period">@RankingLabels.DescribePeriod(period)</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3 col-lg-2">
+        <label for="ranking-game-type" class="form-label small mb-1">Game type</label>
+        <select id="ranking-game-type" class="form-select form-select-sm" @bind="_gameTypeId" @bind:after="LoadRankingsAsync">
+            <option value="">All game types</option>
+            @foreach (var gameType in _gameTypes)
+            {
+                <option value="@gameType.GameTypeId">@gameType.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3 col-lg-2">
+        <label for="ranking-area" class="form-label small mb-1">Area</label>
+        <select id="ranking-area" class="form-select form-select-sm" @bind="_areaId" @bind:after="LoadRankingsAsync">
+            <option value="">All XP areas</option>
+            @foreach (var area in _areas)
+            {
+                <option value="@area.AreaId">@area.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2 col-lg-1">
+        <label for="ranking-minimum-level" class="form-label small mb-1">Min level</label>
+        <input id="ranking-minimum-level" type="number" min="1" class="form-control form-control-sm" @bind="_minimumLevel" @bind:after="LoadRankingsAsync" />
+    </div>
+    <div class="col-6 col-md-2 col-lg-1">
+        <label for="ranking-maximum-level" class="form-label small mb-1">Max level</label>
+        <input id="ranking-maximum-level" type="number" min="1" class="form-control form-control-sm" @bind="_maximumLevel" @bind:after="LoadRankingsAsync" />
+    </div>
+    @if (_metric == RankingMetrics.PercentHandsWon)
+    {
+        <div class="col-6 col-md-2 col-lg-1">
+            <label for="ranking-minimum-hands" class="form-label small mb-1">Min hands</label>
+            <input id="ranking-minimum-hands" type="number" min="1" class="form-control form-control-sm" @bind="_minimumHands" @bind:after="LoadRankingsAsync" />
+        </div>
+    }
+</form>
 
 <ApiErrors Result="_result" />
 
@@ -12,40 +68,69 @@
 {
     <p class="text-muted">Loading...</p>
 }
-else if (_result.Value is { Count: 0 })
+else if (_result.Value is { } list)
 {
-    <p>No hands have been played yet.</p>
-}
-else if (_result.Value is { } rankings)
-{
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr><th>#</th><th>Persona</th><th class="text-end">Net credits</th><th class="text-end">Hands played</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var ranking in rankings)
-                {
+    @if (list.Items.Count == 0)
+    {
+        <p class="rankings-empty">Nobody has been ranked for these filters yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle rankings-table">
+                <thead>
                     <tr>
-                        <td>@ranking.Position</td>
-                        <td>
-                            @ranking.PersonaName
-                            @if (ranking.IsAi)
-                            {
-                                <span class="badge text-bg-info ms-1">AI</span>
-                            }
-                        </td>
-                        <td class="text-end @(ranking.NetCredits < 0 ? "text-danger" : "text-success")">@ranking.NetCredits</td>
-                        <td class="text-end">@ranking.HandsPlayed</td>
+                        <th>#</th>
+                        <th>Persona</th>
+                        <th class="text-end">Level</th>
+                        <th class="text-end ranking-value-header">@RankingLabels.DescribeMetric(list.Metric)</th>
+                        <th class="text-end">Hands played</th>
+                        <th class="text-end">Hands won</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @foreach (var ranking in list.Items)
+                    {
+                        <tr class="ranking-row">
+                            <td>@ranking.Position</td>
+                            <td>
+                                <PersonaLink PersonaId="ranking.PersonaId" Name="@ranking.PersonaName" />
+                                <PersonaTypeBadge IsAi="ranking.IsAi" />
+                            </td>
+                            <td class="text-end ranking-level">@ranking.Level</td>
+                            <td class="text-end ranking-value">@RankingLabels.FormatValue(list.Metric, ranking.Value)</td>
+                            <td class="text-end">@ranking.HandsPlayed</td>
+                            <td class="text-end">@ranking.HandsWon</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <p class="small text-muted rankings-explanation">
+        Only hands played at tables in XP-earning areas count towards the rankings.
+        % hands won only includes personas who have played at least @list.MinimumHands hands in the period, so a lucky
+        couple of hands cannot top the table.
+        @if (list.PeriodStart is { } periodStart)
+        {
+            <span>This period started on @periodStart.ToString("yyyy-MM-dd").</span>
+        }
+        See the <a href="faq">FAQ</a> for how XP and levels work.
+    </p>
 }
 
 @code {
-    private ApiResult<IReadOnlyList<RankingDto>>? _result;
+    private ApiResult<RankingListDto>? _result;
+    private IReadOnlyList<GameTypeDto> _gameTypes = [];
+    private IReadOnlyList<AreaDto> _areas = [];
+    private string _metric = RankingMetrics.Xp;
+    private string _period = RankingPeriods.AllTime;
+    private Guid? _gameTypeId;
+    private Guid? _areaId;
+    private int? _minimumLevel;
+    private int? _maximumLevel;
+    private int? _minimumHands;
 
     protected override async Task OnInitializedAsync()
     {
@@ -54,6 +139,24 @@ else if (_result.Value is { } rankings)
             return;
         }
 
-        _result = await Api.FindRankingsAsync();
+        var gameTypesTask = Api.FindGameTypesAsync();
+        var areasTask = Api.FindAreasAsync();
+        await LoadRankingsAsync();
+        _gameTypes = (await gameTypesTask).Value ?? [];
+        var areas = (await areasTask).Value ?? [];
+        _areas = areas.Where(area => area.EarnsXp).ToList();
+    }
+
+    private async Task LoadRankingsAsync()
+    {
+        var query = new RankingQuery(
+            _metric,
+            _period,
+            _gameTypeId,
+            _areaId,
+            _minimumLevel,
+            _maximumLevel,
+            _metric == RankingMetrics.PercentHandsWon ? _minimumHands : null);
+        _result = await Api.FindRankingsAsync(query);
     }
 }

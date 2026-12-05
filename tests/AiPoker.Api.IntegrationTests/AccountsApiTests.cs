@@ -52,6 +52,9 @@ public class AccountsApiTests
     [TestCase("not-an-email", "ValidName", "Sup3r-secret!", "email")]
     [TestCase("valid@aipoker.test", "x", "Sup3r-secret!", "displayName")]
     [TestCase("valid@aipoker.test", "ValidName", "short", "password")]
+    [TestCase("valid@aipoker.test", "ValidName", "alllowercase1", "password")]
+    [TestCase("valid@aipoker.test", "ValidName", "NoDigitsHere", "password")]
+    [TestCase("valid@aipoker.test", "ValidName", "ALLUPPER123", "password")]
     public async Task Register_GivenInvalidInput_ReturnsValidationErrors(string email, string name, string password, string expectedProperty)
     {
         using var client = _factory.CreateClient();

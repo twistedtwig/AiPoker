@@ -34,7 +34,8 @@ public sealed class FindGameTypesQueryHandler : IQueryHandler<FindGameTypesQuery
 }
 
 /// <summary>Public, open tables, optionally for one game type. Only lobby-level information.</summary>
-public sealed record FindOpenTablesQuery(Guid? GameTypeId) : IQuery;
+/// <param name="Actor">When given, each table says whether this persona meets its requirements.</param>
+public sealed record FindOpenTablesQuery(Guid? GameTypeId, ActorContext? Actor = null) : IQuery;
 
 public sealed class TableSummaryList(IReadOnlyList<TableSummaryDto> items)
 {
@@ -60,33 +61,48 @@ public sealed class FindOpenTablesQueryHandler : IQueryHandler<FindOpenTablesQue
             .Where(table => query.GameTypeId == null || table.GameTypeId == query.GameTypeId)
             .Select(table => new
             {
-                table.Id,
-                table.Name,
-                table.GameTypeId,
-                table.MaximumSeats,
-                table.IsPublic,
-                table.IsOpen,
-                table.SettingsJson,
+                Table = table,
                 SeatsTaken = table.Seats.Count(seat => seat.PersonaId != null),
             })
             .ToListAsync(cancellationToken);
+        var areaNames = await _dbContext.Areas.AsNoTracking().ToDictionaryAsync(area => area.Id, area => area.Name, cancellationToken);
+
+        Persona? persona = null;
+        var accountCredits = 0L;
+        if (query.Actor is not null && !query.Actor.IsSystem)
+        {
+            persona = await _dbContext.Personas.AsNoTracking().SingleOrDefaultAsync(existing => existing.Id == query.Actor.PersonaId, cancellationToken);
+            accountCredits = await _dbContext.Accounts
+                .Where(account => account.Id == query.Actor.AccountId)
+                .Select(account => account.CurrentCredits)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
 
         var items = tables
-            .Where(table => _registry.Contains(table.GameTypeId))
-            .OrderBy(table => table.Name)
-            .Select(table =>
+            .Where(entry => _registry.Contains(entry.Table.GameTypeId))
+            .OrderBy(entry => entry.Table.Name)
+            .Select(entry =>
             {
+                var table = entry.Table;
                 var engine = _registry.GetEngine(table.GameTypeId);
+                var reason = query.Actor?.IsSystemAdmin == true
+                    ? "System administrators cannot play."
+                    : persona is null ? null : TableRequirements.FindReasonCannotSit(table, persona, accountCredits);
                 return new TableSummaryDto(
                     table.Id,
                     table.Name,
                     table.GameTypeId,
                     engine.Definition.Name,
                     table.MaximumSeats,
-                    table.SeatsTaken,
+                    entry.SeatsTaken,
                     table.IsPublic,
                     table.IsOpen,
-                    engine.GetSettingsSummary(table.SettingsJson));
+                    engine.GetSettingsSummary(table.SettingsJson),
+                    table.AreaId,
+                    areaNames.GetValueOrDefault(table.AreaId, string.Empty),
+                    TableMapping.ToRequirementsDto(table),
+                    reason is null,
+                    reason);
             })
             .ToList();
 
@@ -159,7 +175,8 @@ public sealed class GetTableDetailQueryHandler : IQueryHandler<GetTableDetailQue
             mySeatNumber,
             handView,
             deadline,
-            table.NextHandStartsUtc));
+            table.NextHandStartsUtc,
+            TableMapping.ToRequirementsDto(table)));
     }
 }
 
@@ -185,54 +202,6 @@ public sealed class IsTableMemberQueryHandler : IQueryHandler<IsTableMemberQuery
             observer => observer.TableId == query.TableId && observer.PersonaId == query.PersonaId,
             cancellationToken);
         return Results.Found(new TableMembership(isMember));
-    }
-}
-
-public sealed record FindRankingsQuery(int Count = 100) : IQuery;
-
-public sealed class RankingList(IReadOnlyList<RankingDto> items)
-{
-    public IReadOnlyList<RankingDto> Items { get; } = items;
-}
-
-public sealed class FindRankingsQueryHandler : IQueryHandler<FindRankingsQuery, RankingList>
-{
-    private readonly IAppDbContext _dbContext;
-
-    public FindRankingsQueryHandler(IAppDbContext dbContext)
-    {
-        _dbContext = dbContext;
-    }
-
-    public async Task<IQueryResult<RankingList>> ExecuteAsync(FindRankingsQuery query, CancellationToken cancellationToken)
-    {
-        var totals = await _dbContext.HandResults
-            .AsNoTracking()
-            .GroupBy(result => result.PersonaId)
-            .Select(group => new { PersonaId = group.Key, NetCredits = group.Sum(result => result.NetCredits), HandsPlayed = group.Count() })
-            .ToListAsync(cancellationToken);
-
-        var personaIds = totals.Select(total => total.PersonaId).ToList();
-        var personas = await _dbContext.Personas
-            .AsNoTracking()
-            .Where(persona => personaIds.Contains(persona.Id))
-            .ToDictionaryAsync(persona => persona.Id, cancellationToken);
-
-        var items = totals
-            .Where(total => personas.ContainsKey(total.PersonaId))
-            .OrderByDescending(total => total.NetCredits)
-            .ThenByDescending(total => total.HandsPlayed)
-            .Take(query.Count)
-            .Select((total, index) => new RankingDto(
-                index + 1,
-                total.PersonaId,
-                personas[total.PersonaId].Name,
-                personas[total.PersonaId].Type == PersonaType.Ai,
-                total.NetCredits,
-                total.HandsPlayed))
-            .ToList();
-
-        return Results.Found(new RankingList(items));
     }
 }
 
@@ -287,7 +256,13 @@ internal static class TableMapping
             seat.Persona?.Name,
             seat.Persona?.Type == PersonaType.Ai,
             seat.Stack,
-            seat.Status.ToString());
+            seat.Status.ToString(),
+            seat.Persona?.Level);
+    }
+
+    public static TableRequirementsDto ToRequirementsDto(Table table)
+    {
+        return new TableRequirementsDto(table.MinimumLevel, table.MaximumLevel, table.MinimumAccountCredits, table.AllowedPersonaTypes.ToString());
     }
 
     public static SeatChangedPayload ToSeatChangedPayload(Seat seat)

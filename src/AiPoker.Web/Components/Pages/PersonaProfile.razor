@@ -1,0 +1,191 @@
+@page "/personas/{PersonaId:guid}"
+@attribute [Authorize]
+@inject IAiPokerApiClient Api
+
+<PageTitle>@(_profile?.Name ?? "Persona") - AI Poker</PageTitle>
+
+<ApiErrors Result="_result" ReturnUrl="@($"/personas/{PersonaId}")" />
+
+@if (_result is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_profile is { } profile)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <h1 class="mb-0 profile-name">@profile.Name</h1>
+        <PersonaTypeBadge IsAi="profile.IsAi" />
+        <span class="badge text-bg-warning profile-level">Level @profile.Level</span>
+    </div>
+    <p class="text-muted profile-created">Playing since @StatisticFormat.FormatDate(profile.CreatedUtc)</p>
+
+    <div class="row g-4">
+        @if (profile.Xp is { } xp)
+        {
+            <div class="col-lg-5">
+                <div class="card xp-card h-100">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Experience</h2>
+                        <p class="small text-muted">Only you can see your XP and progress.</p>
+                        <dl class="row mb-2">
+                            <dt class="col-7">Current XP</dt>
+                            <dd class="col-5 text-end xp-current">@FormatXp(xp.CurrentXp)</dd>
+                            <dt class="col-7">All-time XP</dt>
+                            <dd class="col-5 text-end xp-all-time">@FormatXp(xp.AllTimeXp)</dd>
+                        </dl>
+                        <div class="small mb-1 xp-progress-text">
+                            @FormatXp(xp.XpIntoLevel) / @xp.XpForNextLevel XP towards level @(profile.Level + 1)
+                        </div>
+                        <div class="progress" role="progressbar" aria-label="Progress to the next level" aria-valuenow="@ProgressPercent(xp)" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar bg-success xp-progress-bar" style="width: @ProgressPercent(xp)%"></div>
+                        </div>
+                        <p class="small text-muted mt-2 mb-0">XP fades over a year, so your level can go down if you stop playing. <a href="faq">How XP works</a>.</p>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="@(profile.Xp is null ? "col-12" : "col-lg-7")">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Badges</h2>
+                    @if (profile.Badges.Count == 0)
+                    {
+                        <p class="text-muted mb-0 badges-empty">No badges yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-group list-group-flush badges-list">
+                            @foreach (var badge in profile.Badges.OrderByDescending(award => award.AwardedUtc))
+                            {
+                                <li class="list-group-item px-0 badge-award">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <strong>@badge.Name</strong>
+                                        <span class="small text-muted text-nowrap">@StatisticFormat.FormatDate(badge.AwardedUtc)</span>
+                                    </div>
+                                    <div class="small text-muted">@badge.Description</div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h5 mt-4">Games</h2>
+    @if (profile.Games.Count == 0)
+    {
+        <p class="text-muted games-empty">No hands played yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle games-table">
+                <thead>
+                    <tr>
+                        <th>Game</th>
+                        <th class="text-end">Hands played</th>
+                        <th class="text-end">Won</th>
+                        <th class="text-end">Lost</th>
+                        <th class="text-end">% won</th>
+                        <th class="text-end">Average pot</th>
+                        <th class="text-end">Average win</th>
+                        <th class="text-end">Players at start / end</th>
+                        <th class="text-end">Net credits</th>
+                        <th class="text-end">Largest pot won</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var game in profile.Games)
+                    {
+                        <tr class="game-row">
+                            <td>@game.GameTypeName</td>
+                            <td class="text-end">@game.HandsPlayed</td>
+                            <td class="text-end">@game.HandsWon</td>
+                            <td class="text-end">@game.HandsLost</td>
+                            <td class="text-end">@StatisticFormat.Format(game.PercentHandsWon, true)</td>
+                            <td class="text-end">@StatisticFormat.Format(game.AveragePotSize, false)</td>
+                            <td class="text-end">@StatisticFormat.Format(game.AverageWinValue, false)</td>
+                            <td class="text-end">@StatisticFormat.Format(game.AveragePlayersAtStart, false) / @StatisticFormat.Format(game.AveragePlayersAtEnd, false)</td>
+                            <td class="text-end @(game.NetCredits < 0 ? "text-danger" : "text-success")">@game.NetCredits</td>
+                            <td class="text-end">@game.LargestPotWon</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (profile.TexasHoldem is { } texasHoldem)
+    {
+        <h2 class="h5 mt-4">Texas Hold'em statistics</h2>
+        <p class="small text-muted">
+            Only you can see these. They update within about 5–30 minutes of playing. The <a href="faq">FAQ</a> explains each one.
+        </p>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle texas-holdem-table">
+                <thead>
+                    <tr>
+                        <th>Statistic</th>
+                        @foreach (var period in RankingPeriods.All)
+                        {
+                            <th class="text-end">@RankingLabels.DescribePeriod(period)</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in TexasHoldemStatisticRows.All)
+                    {
+                        <tr class="statistic-row">
+                            <th scope="row" class="fw-normal">@row.Label</th>
+                            @foreach (var period in RankingPeriods.All)
+                            {
+                                <td class="text-end">@row.Format(FindStatistics(texasHoldem, period))</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private ApiResult<PersonaProfileDto>? _result;
+    private PersonaProfileDto? _profile;
+
+    [Parameter]
+    public Guid PersonaId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        if (_profile?.PersonaId == PersonaId)
+        {
+            return;
+        }
+
+        _result = await Api.GetPersonaProfileAsync(PersonaId);
+        _profile = _result.Value;
+    }
+
+    private static TexasHoldemStatisticsDto? FindStatistics(IReadOnlyList<TexasHoldemStatisticsDto> statistics, string period)
+    {
+        return statistics.FirstOrDefault(candidate => string.Equals(candidate.Period, period, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string FormatXp(decimal value)
+    {
+        return value.ToString("#,0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string ProgressPercent(PersonaXpDto xp)
+    {
+        return Math.Clamp(xp.PercentToNextLevel, 0m, 100m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

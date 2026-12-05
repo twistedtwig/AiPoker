@@ -41,7 +41,7 @@ public sealed class AccountsController : ApiControllerBase
     public ActionResult<CurrentActorDto> GetActor()
     {
         var actor = User.GetActor();
-        return Ok(new CurrentActorDto(actor.AccountId, actor.PersonaId, User.Identity?.Name ?? string.Empty, actor.ActorType.ToString()));
+        return Ok(new CurrentActorDto(actor.AccountId, actor.PersonaId, User.Identity?.Name ?? string.Empty, actor.ActorType.ToString(), actor.IsSystemAdmin));
     }
 
     [HttpPost("me/password")]

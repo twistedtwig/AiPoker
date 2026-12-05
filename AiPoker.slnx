@@ -23,6 +23,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AiPoker.Api.IntegrationTests/AiPoker.Api.IntegrationTests.csproj" />
+    <Project Path="tests/AiPoker.Application.Tests/AiPoker.Application.Tests.csproj" />
     <Project Path="tests/AiPoker.Games.Cards.Tests/AiPoker.Games.Cards.Tests.csproj" />
     <Project Path="tests/AiPoker.Games.TexasHoldem.Tests/AiPoker.Games.TexasHoldem.Tests.csproj" />
     <Project Path="tests/AiPoker.SampleBot.Tests/AiPoker.SampleBot.Tests.csproj" />

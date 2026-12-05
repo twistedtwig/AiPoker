@@ -25,7 +25,7 @@ public sealed class TablesController : ApiControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TableSummaryDto>>> FindOpenTablesAsync([FromQuery] Guid? gameTypeId, CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.QueryAsync<FindOpenTablesQuery, TableSummaryList>(new FindOpenTablesQuery(gameTypeId), cancellationToken);
+        var result = await _dispatcher.QueryAsync<FindOpenTablesQuery, TableSummaryList>(new FindOpenTablesQuery(gameTypeId, User.GetActor()), cancellationToken);
         return result.Success ? Ok(result.Result.Items) : FromFailure(result);
     }
 

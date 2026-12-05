@@ -1,4 +1,5 @@
 using AiPoker.Application.Common;
+using AiPoker.Application.Jobs;
 using AiPoker.Contracts;
 using AiPoker.Domain;
 using AiPoker.Games.Abstractions;
@@ -16,14 +17,37 @@ public sealed class TableWorkflow
     private readonly IGameEngineRegistry _registry;
     private readonly ITableNotifier _notifier;
     private readonly TimeProvider _timeProvider;
+    private readonly IBackgroundJobScheduler _scheduler;
     private readonly List<Func<CancellationToken, Task>> _pendingNotifications = [];
 
-    public TableWorkflow(IAppDbContext dbContext, IGameEngineRegistry registry, ITableNotifier notifier, TimeProvider timeProvider)
+    public TableWorkflow(IAppDbContext dbContext, IGameEngineRegistry registry, ITableNotifier notifier, TimeProvider timeProvider, IBackgroundJobScheduler scheduler)
     {
         _dbContext = dbContext;
         _registry = registry;
         _notifier = notifier;
         _timeProvider = timeProvider;
+        _scheduler = scheduler;
+    }
+
+    /// <summary>Starts a session when a persona takes a seat (not saved).</summary>
+    public void OpenSession(Table table, Persona persona)
+    {
+        _dbContext.TableSessions.Add(new TableSession
+        {
+            Id = Guid.NewGuid(),
+            TableId = table.Id,
+            PersonaId = persona.Id,
+            AccountId = persona.AccountId,
+            SeatedUtc = Now,
+        });
+    }
+
+    public async Task<TableSession?> FindOpenSessionAsync(Guid tableId, Guid personaId, CancellationToken cancellationToken)
+    {
+        return _dbContext.TableSessions.Local.FirstOrDefault(session => session.TableId == tableId && session.PersonaId == personaId && session.EndedUtc == null)
+            ?? await _dbContext.TableSessions.FirstOrDefaultAsync(
+                session => session.TableId == tableId && session.PersonaId == personaId && session.EndedUtc == null,
+                cancellationToken);
     }
 
     public DateTimeOffset Now => _timeProvider.GetUtcNow();
@@ -43,9 +67,10 @@ public sealed class TableWorkflow
 
     public async Task<Persona?> FindActivePersonaAsync(ActorContext actor, CancellationToken cancellationToken)
     {
-        return await _dbContext.Personas.SingleOrDefaultAsync(
-            persona => persona.Id == actor.PersonaId && persona.AccountId == actor.AccountId && persona.IsActive,
-            cancellationToken);
+        return await _dbContext.Personas
+            .Where(persona => persona.Id == actor.PersonaId && persona.AccountId == actor.AccountId && persona.IsActive)
+            .Where(persona => _dbContext.Accounts.Any(account => account.Id == persona.AccountId && !account.IsDisabled))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<Hand?> FindCurrentHandAsync(Table table, CancellationToken cancellationToken)
@@ -104,6 +129,17 @@ public sealed class TableWorkflow
         {
             var account = await _dbContext.Accounts.SingleAsync(existing => existing.Id == seat.AccountId, cancellationToken);
             _dbContext.CreditTransactions.Add(account.ReturnCreditsFromTable(Guid.NewGuid(), seat.Stack, table.Id, Now));
+        }
+
+        if (seat.PersonaId is not null)
+        {
+            var session = await FindOpenSessionAsync(table.Id, seat.PersonaId.Value, cancellationToken);
+            if (session is not null)
+            {
+                session.CashedOut = seat.Stack;
+                session.EndedUtc = Now;
+                await _scheduler.EnqueueAsync(BackgroundJobTypes.ProcessTableSession, session.Id, cancellationToken);
+            }
         }
 
         seat.Clear();
@@ -239,20 +275,50 @@ public sealed class TableWorkflow
         hand.ActionDeadlineUtc = null;
         table.CurrentHandId = null;
 
-        foreach (var handSeat in snapshot.Seats)
+        var summary = GetEngine(table).SummariseHand(hand.StateJson);
+        var earnsXp = await _dbContext.Areas
+            .Where(area => area.Id == table.AreaId)
+            .Select(area => area.EarnsXp)
+            .SingleOrDefaultAsync(cancellationToken);
+        var levelsBySeatNumber = summary.Seats.ToDictionary(
+            handSeat => handSeat.SeatNumber,
+            handSeat => table.Seats.Single(existing => existing.SeatNumber == handSeat.SeatNumber).Persona?.Level ?? 1);
+        foreach (var handSeat in summary.Seats)
         {
             var seat = table.Seats.Single(existing => existing.SeatNumber == handSeat.SeatNumber);
+            var opponentLevels = levelsBySeatNumber.Where(entry => entry.Key != handSeat.SeatNumber).Select(entry => entry.Value).ToList();
+            var opponentAverageLevel = opponentLevels.Count == 0 ? 0 : opponentLevels.Average();
             _dbContext.HandResults.Add(new HandResult
             {
                 Id = Guid.NewGuid(),
                 HandId = hand.Id,
                 TableId = table.Id,
+                GameTypeId = table.GameTypeId,
+                AreaId = table.AreaId,
+                EarnsXp = earnsXp,
                 PersonaId = handSeat.PersonaId,
                 AccountId = seat.AccountId ?? Guid.Empty,
-                NetCredits = handSeat.Stack - handSeat.StartingStack,
+                SeatNumber = handSeat.SeatNumber,
+                NetCredits = handSeat.NetCredits,
+                AmountWon = handSeat.AmountWon,
+                IsWinner = handSeat.IsWinner,
+                PotTotal = summary.PotTotal,
+                PlayersAtStart = summary.PlayersAtStart,
+                PlayersAtEnd = summary.PlayersAtEnd,
+                PersonaLevel = levelsBySeatNumber[handSeat.SeatNumber],
+                OpponentAverageLevel = opponentAverageLevel,
                 CreatedUtc = Now,
             });
+
+            var session = await FindOpenSessionAsync(table.Id, handSeat.PersonaId, cancellationToken);
+            if (session is not null)
+            {
+                session.HandsPlayed++;
+                session.SumOfOpponentAverageLevels += opponentAverageLevel;
+            }
         }
+
+        await _scheduler.EnqueueAsync(BackgroundJobTypes.CalculateHandStatistics, hand.Id, cancellationToken);
 
         foreach (var seat in table.Seats.Where(seat => !seat.IsFree))
         {

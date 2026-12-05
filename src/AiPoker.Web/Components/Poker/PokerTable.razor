@@ -80,9 +80,13 @@
     [Parameter]
     public EventCallback<int> OnTakeSeat { get; set; }
 
+    /// <summary>False for system administrators, who may not play.</summary>
+    [Parameter]
+    public bool AllowSeating { get; set; } = true;
+
     private IReadOnlyList<string> CommunityCards => Hand?.CommunityCards ?? [];
 
-    private bool CanTakeSeat => Table.MySeatNumber is null && Table.IsOpen;
+    private bool CanTakeSeat => AllowSeating && Table.MySeatNumber is null && Table.IsOpen;
 
     private SeatDto FindSeat(int seatNumber)
     {

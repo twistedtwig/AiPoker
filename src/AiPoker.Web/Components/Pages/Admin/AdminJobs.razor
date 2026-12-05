@@ -1,0 +1,218 @@
+@page "/admin/jobs"
+@attribute [Authorize(Roles = SystemRoles.SystemAdmin)]
+@inject IAiPokerApiClient Api
+
+<PageTitle>Background jobs - AI Poker</PageTitle>
+
+<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="admin">Admin</a></li><li class="breadcrumb-item active">Jobs</li></ol></nav>
+<h1>Background jobs</h1>
+
+<ApiErrors Result="_overviewResult" ReturnUrl="/admin/jobs" />
+
+@if (_overviewResult?.Value is { } overview)
+{
+    <div class="row g-2 mb-4 job-counts">
+        @foreach (var status in BackgroundJobStatuses.All)
+        {
+            <div class="col-6 col-md">
+                <button type="button" class="card w-100 text-start job-count @(_status == status ? "border-primary" : null)" data-status="@status" @onclick="() => FilterByStatusAsync(status)">
+                    <span class="card-body d-block">
+                        <span class="d-block small text-muted">@status</span>
+                        <span class="d-block h4 mb-0 job-count-value">@CountFor(overview, status)</span>
+                    </span>
+                </button>
+            </div>
+        }
+    </div>
+
+    <h2 class="h5">Recurring jobs</h2>
+    @if (overview.RecurringJobs.Count == 0)
+    {
+        <p class="text-muted recurring-empty">There are no recurring jobs.</p>
+    }
+    else
+    {
+        <div class="table-responsive mb-4">
+            <table class="table table-sm align-middle recurring-jobs">
+                <thead>
+                    <tr><th>Name</th><th>Type</th><th>Cron</th><th>Enabled</th><th>Next run (UTC)</th><th>Last run (UTC)</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var recurring in overview.RecurringJobs)
+                    {
+                        <tr class="recurring-job">
+                            <td>@recurring.Name</td>
+                            <td>@recurring.JobType</td>
+                            <td><code>@recurring.CronExpression</code></td>
+                            <td>@(recurring.IsEnabled ? "Yes" : "No")</td>
+                            <td>@StatisticFormat.FormatDateTime(recurring.NextRunUtc)</td>
+                            <td>@StatisticFormat.FormatDateTime(recurring.LastRunUtc)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+<div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+    <h2 class="h5 me-auto mb-0">Jobs</h2>
+    <div>
+        <label for="job-status" class="form-label small mb-1">Status</label>
+        <select id="job-status" class="form-select form-select-sm" @bind="_status" @bind:after="ReloadFirstPageAsync">
+            <option value="">All statuses</option>
+            @foreach (var status in BackgroundJobStatuses.All)
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary refresh-jobs" disabled="@_isBusy" @onclick="RefreshAsync">Refresh</button>
+</div>
+
+<ApiErrors Result="_commandResult" ReturnUrl="/admin/jobs" />
+<ApiErrors Result="_jobsResult" ReturnUrl="/admin/jobs" />
+
+@if (_jobsResult is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_jobsResult.Value is { } jobs)
+{
+    @if (jobs.Items.Count == 0)
+    {
+        <p class="text-muted jobs-empty">No jobs@(string.IsNullOrEmpty(_status) ? string.Empty : $" with status {_status}").</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle jobs-table">
+                <thead>
+                    <tr><th>Type</th><th>Key</th><th>Status</th><th>Run at (UTC)</th><th>Attempts</th><th>Created (UTC)</th><th>Completed (UTC)</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var job in jobs.Items)
+                    {
+                        <tr class="job-row" data-job-id="@job.JobId">
+                            <td>@job.JobType <span class="small text-muted">@job.Kind</span></td>
+                            <td class="small text-break">@job.ParameterKey</td>
+                            <td><span class="badge @BackgroundJobStatuses.GetBadgeClass(job.Status)">@job.Status</span></td>
+                            <td>@StatisticFormat.FormatDateTime(job.RunAtUtc)</td>
+                            <td>@job.Attempts / @job.MaximumAttempts</td>
+                            <td>@StatisticFormat.FormatDateTime(job.CreatedUtc)</td>
+                            <td>@StatisticFormat.FormatDateTime(job.CompletedUtc)</td>
+                            <td class="text-end text-nowrap">
+                                @if (BackgroundJobStatuses.CanRetry(job.Status))
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary retry-job" disabled="@_isBusy" @onclick="() => RetryAsync(job.JobId)">Retry</button>
+                                }
+                                @if (BackgroundJobStatuses.CanCancel(job.Status))
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger cancel-job" disabled="@_isBusy" @onclick="() => CancelAsync(job.JobId)">Cancel</button>
+                                }
+                            </td>
+                        </tr>
+                        @if (!string.IsNullOrWhiteSpace(job.Error))
+                        {
+                            <tr class="job-error-row">
+                                <td colspan="8"><pre class="small text-danger mb-0 job-error text-wrap">@job.Error</pre></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <Pager Page="jobs.Page" PageSize="jobs.PageSize" TotalCount="jobs.TotalCount" IsBusy="_isBusy" OnPageChanged="LoadPageAsync" />
+}
+
+@code {
+    public const int PageSize = 25;
+
+    private ApiResult<BackgroundJobOverviewDto>? _overviewResult;
+    private ApiResult<PagedResult<BackgroundJobDto>>? _jobsResult;
+    private ApiResult? _commandResult;
+    private string _status = string.Empty;
+    private int _page = 1;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        await RefreshAsync();
+    }
+
+    private static int CountFor(BackgroundJobOverviewDto overview, string status)
+    {
+        return status switch
+        {
+            BackgroundJobStatuses.Scheduled => overview.Scheduled,
+            BackgroundJobStatuses.Running => overview.Running,
+            BackgroundJobStatuses.Succeeded => overview.Succeeded,
+            BackgroundJobStatuses.Failed => overview.Failed,
+            BackgroundJobStatuses.Cancelled => overview.Cancelled,
+            _ => 0,
+        };
+    }
+
+    private async Task RefreshAsync()
+    {
+        _overviewResult = await Api.GetJobOverviewAsync();
+        await LoadJobsAsync();
+    }
+
+    private async Task LoadJobsAsync()
+    {
+        _jobsResult = await Api.FindJobsAsync(string.IsNullOrEmpty(_status) ? null : _status, null, _page, PageSize);
+    }
+
+    private Task ReloadFirstPageAsync()
+    {
+        _page = 1;
+        return LoadJobsAsync();
+    }
+
+    private Task FilterByStatusAsync(string status)
+    {
+        _status = _status == status ? string.Empty : status;
+        return ReloadFirstPageAsync();
+    }
+
+    private Task LoadPageAsync(int page)
+    {
+        _page = Math.Max(1, page);
+        return LoadJobsAsync();
+    }
+
+    private Task RetryAsync(Guid jobId)
+    {
+        return RunCommandAsync(() => Api.RetryJobAsync(jobId));
+    }
+
+    private Task CancelAsync(Guid jobId)
+    {
+        return RunCommandAsync(() => Api.CancelJobAsync(jobId));
+    }
+
+    private async Task RunCommandAsync(Func<Task<ApiResult>> commandAsync)
+    {
+        _isBusy = true;
+        try
+        {
+            _commandResult = await commandAsync();
+            if (_commandResult.IsSuccess)
+            {
+                await RefreshAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

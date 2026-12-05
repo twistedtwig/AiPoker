@@ -50,6 +50,9 @@ public sealed class TexasHoldemHandState
 
     public List<PotState> Pots { get; set; } = [];
 
+    /// <summary>Every blind and action in order, with the situation each player faced. Used for statistics.</summary>
+    public List<TexasHoldemActionRecord> ActionHistory { get; set; } = [];
+
     [JsonIgnore]
     public bool IsComplete => Street == Street.Complete;
 

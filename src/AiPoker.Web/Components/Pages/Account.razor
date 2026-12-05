@@ -56,6 +56,7 @@ else
                         <div class="mb-3">
                             <label for="new-password" class="form-label">New password</label>
                             <InputText id="new-password" type="password" class="form-control" @bind-Value="_passwordModel.NewPassword" autocomplete="new-password" />
+                            <div class="form-text password-hint">@PasswordRules.Hint</div>
                             <ValidationMessage For="() => _passwordModel.NewPassword" />
                         </div>
                         <div class="mb-3">
@@ -105,27 +106,19 @@ else
                     <div class="table-responsive">
                         <table class="table align-middle">
                             <thead>
-                                <tr><th>Name</th><th>Type</th><th>Status</th><th>Created</th><th></th></tr>
+                                <tr><th>Name</th><th>Type</th><th class="text-end">Level</th><th>Status</th><th>Created</th><th></th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var persona in _account.Personas)
                                 {
                                     <tr class="persona-row">
-                                        <td>@persona.Name</td>
-                                        <td>
-                                            @if (IsAi(persona))
-                                            {
-                                                <span class="badge text-bg-info">AI</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge text-bg-secondary">Human</span>
-                                            }
-                                        </td>
+                                        <td><PersonaLink PersonaId="persona.PersonaId" Name="@persona.Name" /></td>
+                                        <td><PersonaTypeBadge IsAi="IsAi(persona)" /></td>
+                                        <td class="text-end persona-level">@persona.Level</td>
                                         <td>@(persona.IsActive ? "Active" : "Deactivated")</td>
                                         <td>@persona.CreatedUtc.ToString("yyyy-MM-dd")</td>
                                         <td class="text-end text-nowrap">
-                                            @if (IsAi(persona) && persona.IsActive)
+                                            @if (IsAi(persona) && persona.IsActive && !_isSystemAdmin)
                                             {
                                                 @if (_confirmDeactivatePersonaId == persona.PersonaId)
                                                 {
@@ -146,17 +139,24 @@ else
                         </table>
                     </div>
 
-                    <h3 class="h6 mt-3">Create an AI persona</h3>
-                    <EditForm Model="_personaModel" OnValidSubmit="CreatePersonaAsync" FormName="create-persona" class="row g-2 align-items-start">
-                        <DataAnnotationsValidator />
-                        <div class="col-sm-8">
-                            <InputText id="persona-name" class="form-control" placeholder="Bot name" @bind-Value="_personaModel.Name" />
-                            <ValidationMessage For="() => _personaModel.Name" />
-                        </div>
-                        <div class="col-sm-4">
-                            <button type="submit" class="btn btn-primary w-100" disabled="@_isBusy">Create persona</button>
-                        </div>
-                    </EditForm>
+                    @if (_isSystemAdmin)
+                    {
+                        <AdminPlayNote />
+                    }
+                    else
+                    {
+                        <h3 class="h6 mt-3">Create an AI persona</h3>
+                        <EditForm Model="_personaModel" OnValidSubmit="CreatePersonaAsync" FormName="create-persona" class="row g-2 align-items-start create-persona-form">
+                            <DataAnnotationsValidator />
+                            <div class="col-sm-8">
+                                <InputText id="persona-name" class="form-control" placeholder="Bot name" @bind-Value="_personaModel.Name" />
+                                <ValidationMessage For="() => _personaModel.Name" />
+                            </div>
+                            <div class="col-sm-4">
+                                <button type="submit" class="btn btn-primary w-100" disabled="@_isBusy">Create persona</button>
+                            </div>
+                        </EditForm>
+                    }
                 </div>
             </div>
         </div>
@@ -175,6 +175,10 @@ else
     private bool _passwordChanged;
     private bool _copied;
     private bool _isBusy;
+    private bool _isSystemAdmin;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     private string TokenEndpoint => new Uri(ApiOptions.Value.GetBaseUri(), "connect/token").AbsoluteUri;
 
@@ -183,6 +187,11 @@ else
         if (!RendererInfo.IsInteractive)
         {
             return;
+        }
+
+        if (AuthenticationStateTask is not null)
+        {
+            _isSystemAdmin = (await AuthenticationStateTask).User.IsSystemAdmin();
         }
 
         await LoadAccountAsync();
@@ -304,7 +313,7 @@ else
         public string CurrentPassword { get; set; } = string.Empty;
 
         [Required]
-        [MinLength(8, ErrorMessage = "The new password must be at least 8 characters.")]
+        [PasswordRules]
         public string NewPassword { get; set; } = string.Empty;
 
         [Required]

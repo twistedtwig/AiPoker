@@ -133,6 +133,30 @@ public sealed class TexasHoldemGameEngine : ICardGameEngine
         return _engine.GetView(DeserializeState(stateJson), viewerSeatNumber);
     }
 
+    public GameHandSummary SummariseHand(string stateJson)
+    {
+        var state = DeserializeState(stateJson);
+        if (!state.IsComplete)
+        {
+            throw new InvalidOperationException("Only a finished hand can be summarised.");
+        }
+
+        return new GameHandSummary(
+            state.PotTotal,
+            state.Players.Count,
+            state.Players.Count(player => !player.HasFolded),
+            state.Players
+                .OrderBy(player => player.SeatNumber)
+                .Select(player => new GameHandSeatSummary(
+                    player.SeatNumber,
+                    player.PersonaId,
+                    player.StartingStack,
+                    player.Stack,
+                    player.Winnings,
+                    !player.HasFolded))
+                .ToList());
+    }
+
     public static TexasHoldemHandState DeserializeState(string stateJson)
     {
         return JsonSerializer.Deserialize<TexasHoldemHandState>(stateJson, JsonOptions)

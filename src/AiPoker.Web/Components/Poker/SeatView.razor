@@ -34,7 +34,18 @@
         </div>
         <div class="seat-plate">
             <div class="seat-name text-truncate">
-                @Seat.PersonaName
+                @if (Seat.PersonaId is { } personaId)
+                {
+                    <PersonaLink PersonaId="personaId" Name="@(Seat.PersonaName ?? string.Empty)" OpenInNewTab="true" />
+                }
+                else
+                {
+                    @Seat.PersonaName
+                }
+                @if (Seat.Level is { } level)
+                {
+                    <span class="badge seat-level" title="Level @level">L@(level)</span>
+                }
                 @if (Seat.IsAi)
                 {
                     <span class="badge ai-badge">AI</span>

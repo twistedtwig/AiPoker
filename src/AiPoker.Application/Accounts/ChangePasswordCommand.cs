@@ -10,7 +10,7 @@ namespace AiPoker.Application.Accounts;
 public sealed record ChangePasswordCommand(
     ActorContext Actor,
     [property: SensitiveData] string CurrentPassword,
-    [property: SensitiveData] string NewPassword) : ICommand;
+    [property: SensitiveData] string NewPassword) : ICommand, IOwnAccountCommand;
 
 public sealed class ChangePasswordCommandProfile : ClassValidationProfile
 {
@@ -18,7 +18,7 @@ public sealed class ChangePasswordCommandProfile : ClassValidationProfile
     {
         CreateMap<ChangePasswordCommand>()
             .ForMember(command => command.CurrentPassword, (password, validator) => validator.NotNullOrEmpty(password, null))
-            .ForMember(command => command.NewPassword, (password, validator) => validator.MinLength(password, 8, null));
+            .ForMember(command => command.NewPassword, password => PasswordRules.IsStrong(password), PasswordRules.Description);
     }
 }
 

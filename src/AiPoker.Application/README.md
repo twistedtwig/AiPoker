@@ -14,8 +14,26 @@ Use cases, written as **one command or one query per action** on hoh-Architectur
 | Area | Commands | Queries |
 |---|---|---|
 | Accounts | `RegisterAccount`, `ChangePassword`, `CreateAiPersona`, `RotateAiPersonaSecret`, `DeactivateAiPersona`, `RevokeAccountTokens`, `RevokePersonaTokens` | `GetAccount`, `GetPersona` |
-| Tables | `EnsureTable`, `JoinTable`, `TakeSeat`, `BuyIn`, `SitIn`, `SitOut`, `StandUp`, `LeaveTable` | `FindGameTypes`, `FindOpenTables`, `GetTableDetail`, `IsTableMember`, `FindRankings`, `FindDueTableWork` |
+| Tables | `EnsureArea` (system), `EnsureTable`, `JoinTable`, `TakeSeat`, `BuyIn`, `SitIn`, `SitOut`, `StandUp`, `LeaveTable` | `FindGameTypes`, `FindAreas`, `FindOpenTables`, `GetTableDetail`, `IsTableMember`, `FindDueTableWork` |
 | Hands | `StartNextHand` (system), `MakePlayerAction`, `ApplyTimeout` (system) | |
+| Statistics and XP (system, run by jobs) | `CalculateHandStatistics`, `RollUpPersonaStatistics`, `RebuildPersonaStatistics`, `ProcessTableSession`, `RecalculateCurrentXp` | `FindRankings`, `GetPersonaProfile` |
+| Jobs | `EnsureRecurringJob` (system), `PurgeCompletedJobs` (system), `RetryBackgroundJob`, `CancelBackgroundJob` (admin) | `FindBackgroundJobs`, `GetBackgroundJobOverview` (admin) |
+| Admin | `DisableAccount`, `EnableAccount` | `FindAccounts`, `GetAccountAdminDetail` |
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `Common/` | Dispatcher, actor, results, the system-admin command policy, password rules |
+| `Tables/` | Table and hand commands, `TableWorkflow`, table requirements, areas |
+| `Jobs/` | `IBackgroundJobScheduler` (immediate, delayed, debounced), `BackgroundJobRunner`, job admin commands |
+| `Statistics/` | Hand outcome totals and period roll-ups, `PeriodRollUp<T>`, `IGameStatisticsModule` and the Hold'em module, job handlers |
+| `Progression/` | `XpRules`, `LevelCalculator`, `XpService`, badges, rankings, profiles |
+| `Admin/` | Account administration |
+
+**System administrators.** `CommandDispatcher` refuses any command whose `ActorContext` is a system administrator unless the command implements `ISystemAdminCommand` or `IOwnAccountCommand`.
+
+**Statistics never drift.** Statistics rows hold only additive counters, so periods are built from smaller periods exactly (weeks and months from days, years from months, all-time from years). Percentages are calculated when read.
 
 `TableWorkflow` holds the steps several table commands share:
 

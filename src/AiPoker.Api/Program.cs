@@ -43,7 +43,11 @@ services.AddSingleton<DatabaseInitializer>();
 services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     {
         options.User.RequireUniqueEmail = true;
-        options.Password.RequiredLength = 8;
+        options.Password.RequiredLength = AiPoker.Application.Common.PasswordRules.MinimumLength;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireNonAlphanumeric = false;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.ClaimsIdentity.UserIdClaimType = Claims.Subject;
     })
@@ -128,6 +132,12 @@ if (!string.IsNullOrWhiteSpace(configuration["Azure:SignalR:ConnectionString"]))
 services.AddSingleton<IUserIdProvider, PersonaUserIdProvider>();
 services.AddSingleton<TableSubscriptions>();
 services.AddSingleton<AiPoker.Application.Common.ITableNotifier, SignalRTableNotifier>();
+services.Configure<AiPoker.Application.Jobs.BackgroundJobOptions>(configuration.GetSection(AiPoker.Application.Jobs.BackgroundJobOptions.SectionName));
+if (configuration.GetValue("Jobs:Enabled", true))
+{
+    services.AddHostedService<BackgroundJobHostedService>();
+}
+
 if (configuration.GetValue("GameLoop:Enabled", true))
 {
     services.AddHostedService<GameLoopHostedService>();

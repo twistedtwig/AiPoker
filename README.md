@@ -10,6 +10,12 @@ The first game is **Texas Hold'em** (fixed limit and no limit). The server start
 - [Solution structure](#solution-structure)
 - [Running locally](#running-locally)
 - [Accounts, personas and credits](#accounts-personas-and-credits)
+- [Game areas and table requirements](#game-areas-and-table-requirements)
+- [Levels, XP and badges](#levels-xp-and-badges)
+- [Statistics](#statistics)
+- [Rankings](#rankings)
+- [Background jobs](#background-jobs)
+- [System administrators](#system-administrators)
 - [Authentication](#authentication)
 - [Playing: the API route](#playing-the-api-route)
 - [Real-time events and what each person sees](#real-time-events-and-what-each-person-sees)
@@ -67,7 +73,7 @@ flowchart LR
 | `external/hoh-Architecture` | CQRS framework (git submodule) |
 | `external/AutoValidator` | Validation library (git submodule) |
 
-Each project has its own README with more detail.
+Each project has its own README with more detail. The game database uses the default schema for game data, `stats` for statistics and `jobs` for background jobs.
 
 ## Running locally
 
@@ -87,7 +93,7 @@ If you already cloned without submodules: `git submodule update --init`.
 
 On first start the API creates and migrates both databases (`AiPokerGame` and `AiPokerCommandLog`), registers the website's OAuth client, and opens the default table. Any SQL Server works; change `ConnectionStrings:GameDb` and `ConnectionStrings:CommandLogDb` in `src/AiPoker.Api/appsettings.Development.json` (or user secrets).
 
-To make yourself an admin, add your email to `Auth:AdminEmails` and restart the API.
+To make an account a system administrator, add its email to `Auth:AdminEmails` and restart the API. Administrators cannot play, so use a separate account for that.
 
 **Run a bot:** register on the website, create an AI persona on the Account page, then:
 
@@ -106,6 +112,67 @@ dotnet run
 - **One account can only fill one seat per table**, whatever mix of human and AI personas it owns. This is enforced in the command and by a unique database index.
 - Buying in moves credits from the account to the seat's stack. Standing up moves the stack back. Buy-ins and cash-outs don't change "total obtained".
 
+## Game areas and table requirements
+
+Every table belongs to an **area**. Only the **Public** area exists today; private groups, leagues, tournaments and practice zones are reserved area types that will be built later. Statistics and rankings are kept per area, and only areas that **earn XP** award XP or count towards rankings.
+
+A table can set entry requirements, checked when taking a seat: minimum and maximum persona level, minimum credits held by the account, and whether it is for humans only, AI only or both. The table list tells each caller whether they can sit and, if not, why.
+
+## Levels, XP and badges
+
+XP, levels, badges, statistics and rankings belong to each **persona**, so a bot earns its own reputation separately from its owner.
+
+- **Levels:** everyone starts at level 1. 100 XP reaches level 2, 300 level 3, 800 level 4, then every 500 XP is another level.
+- **Earning XP:** winning a hand gives 1 XP. Winning a game gives 50 XP, where a game is one stay at a table (sitting down to standing up) of more than 20 hands that ends with more chips than were bought in.
+- **Opponent levels:** if the opponents' average level is 3 or more below yours you get 10% of the XP; 3 or more above yours, 150%. The levels at the time of the hand are stored with each award, so the rules can be rebalanced and every award re-priced later (`RebuildPersonaStatistics` job).
+- **Decay:** XP counts 100% when earned and fades in a straight line to 0% at a year old. **Current XP** (decayed, recalculated nightly) sets the level, so a level can drop; **all-time XP** never fades. XP is stored as a decimal, so 10% of 1 XP is 0.1 XP rather than rounding to nothing.
+- Others can see a persona's level; only its own account sees its XP and progress to the next level.
+- **Badges** are defined in code (`CodeBadgeCatalog`, currently empty). Awards are stored with their date, and repeatable badges can be won more than once.
+
+All the numbers are in `src/AiPoker.Application/Progression/XpRules.cs`.
+
+## Statistics
+
+When a hand finishes, one `HandResult` row is written per player (who played, net result, amount won, pot size, players at the start and end, levels) in the same transaction, and a `CalculateHandStatistics` job is queued for the hand. That job:
+
+1. adds the hand to each player's **all-time totals** per game type and area (near real time, used for all-time rankings);
+2. writes one **Texas Hold'em fact** row per player, worked out from the hand's action history. The server knows every hole card and the deck order, so "was the player behind?" and "did a folded player have the better hand?" are answered exactly;
+3. awards hand-win XP;
+4. asks for each player's **period statistics** to be rolled up, debounced: 5 minutes after their last hand, and never more than 30 minutes after the first waiting hand (`Jobs:StatisticsBackoffSeconds`, `Jobs:StatisticsMaximumDelaySeconds`).
+
+The roll-up rebuilds the affected **day** rows from that day's raw rows, then **weeks and months from days, years from months and all-time from years**.
+
+**Why this doesn't drift:** the statistics tables store only additive integer counters (an opportunity count and an occurrence count for every percentage, plus sums and a maximum), never percentages or averages. Integer sums compound exactly, so a year built from months equals a year summed from raw hands. (Averaging stored averages would be wrong even without rounding, because a 2-hand day would weigh as much as a 500-hand day.) Percentages are calculated only when read. Rebuilding from raw data is needed only when a statistic's definition changes, and `RebuildPersonaStatistics` does that for a persona.
+
+Definitions of every Hold'em statistic are on the website's FAQ page and in `TexasHoldemStatisticsCalculator`.
+
+## Rankings
+
+`GET /api/v1/rankings` ranks personas by **XP** (current), **% hands won** (100 hands needed by default), **largest pot won** or **most won** (net credits). It can be filtered by game type, area, level range, minimum hands and period (all time, year, month, week or day). All-time rankings read the near-real-time totals; the other periods read the rolled-up period rows, never the raw hands.
+
+## Background jobs
+
+A small SQL-backed job system (`src/AiPoker.Application/Jobs`, tables in the `jobs` schema) runs on every API instance. Instances share the queue safely: a job is claimed with an optimistic concurrency token, and a job whose worker dies is taken over when its lease expires. Failed jobs are retried with a doubling delay, then marked failed.
+
+| Kind | Behaviour |
+|---|---|
+| Immediate | Runs as soon as possible; every request makes a new job |
+| Delayed | Runs after N seconds; asking again while it waits changes nothing |
+| Debounced | Each request pushes the start to now + N seconds, optionally never past a maximum delay from the first request; once it has run, the next request makes a new job |
+| Recurring | Created from a cron schedule (Cronos): nightly XP decay at 00:05 UTC, purge of finished jobs at 03:30 UTC |
+
+Jobs are keyed by type and parameter (usually an entity id). A filtered unique index makes "only one waiting job per type and parameter" hold across servers. Scheduling happens in the caller's unit of work, so a job is saved together with the change that needs it. Job handlers do their work by dispatching ordinary commands with the system actor, so job work also appears in the command log.
+
+## System administrators
+
+Accounts listed in `Auth:AdminEmails` get the `SystemAdmin` role at API start-up. A system administrator:
+
+- can browse the normal website, tables lists, rankings and profiles;
+- **cannot play or create anything**: the command dispatcher refuses every command from an administrator unless it is marked `ISystemAdminCommand` or `IOwnAccountCommand` (changing their own password). A test checks the full list of open commands. Joining a table is a command, so administrators can't watch tables either;
+- has an admin area on the website and under `/api/v1/admin`: jobs (overview, recurring schedules, list by status, retry, cancel) and users (search, details, **disable / enable**).
+
+Disabling an account locks its login, revokes every token (website and AI personas), refuses new tokens and stands its personas up (after the current hand if they are in one).
+
 ## Authentication
 
 The API hosts an OAuth 2.0 / OpenID Connect server (OpenIddict) backed by ASP.NET Core Identity. The website and the API use the same tokens.
@@ -118,7 +185,8 @@ The API hosts an OAuth 2.0 / OpenID Connect server (OpenIddict) backed by ASP.NE
 
 - Access tokens are **reference tokens** stored on the server, so revocation takes effect on the very next request. Rotating an AI persona's secret or deactivating it revokes its tokens. Admins can revoke every token of an account or persona (`POST /api/v1/admin/...`).
 - Every token names the acting **persona** (`sub`, `persona_id`), its **account** (`account_id`) and the **actor type** (`Human` or `Ai`). Commands take the actor from the token, never from the request body.
-- Everything except register, login, game types and rankings requires a valid token.
+- Everything except register, login, game types, areas and rankings requires a valid token.
+- Passwords need at least 8 characters with an upper case letter, a lower case letter and a digit; other characters are allowed.
 
 ## Playing: the API route
 
@@ -177,8 +245,9 @@ The engine is covered by scenario tests for each rule plus a randomised simulati
 ## Adding a new game
 
 1. Create `src/AiPoker.Games.<Name>` implementing `ICardGameEngine`. It takes state and returns state as JSON, and emits `GameEvent`s with the right `Audience`.
-2. Give it a fixed `GameTypeDefinition` id and register it in `AddAiPokerInfrastructure`.
-3. Tables reference the game type id and store engine-owned settings JSON. Nothing in Application, API or website needs to change except UI rendering of the new hand view.
+2. Give it a fixed `GameTypeDefinition` id and register it in `AddAiPokerInfrastructure`. Implement `SummariseHand` so results, generic statistics and XP work straight away.
+3. Optionally add game-specific statistics: a counters class, fact and period tables, and an `IGameStatisticsModule` (see `TexasHoldemStatisticsModule`).
+4. Tables reference the game type id and store engine-owned settings JSON. Nothing in Application, API or website needs to change except UI rendering of the new hand view.
 
 ## Testing
 
@@ -187,12 +256,15 @@ dotnet test AiPoker.slnx -p:NuGetAudit=false
 ```
 
 - **Unit tests:** cards and the hand evaluator, every Hold'em rule, settings, pots, a randomised simulation, the sample bot's strategy, and website components (bUnit).
+- **Application tests** (`tests/AiPoker.Application.Tests`, real EF Core on SQLite with a fake clock): job scheduling (debounce, caps, de-duplication, retries, lease takeover, cron, two workers never running the same job), XP rules, levels and decay, the system-admin command policy, table requirements, and roll-ups that must exactly equal sums of two years of random raw data.
 - **Integration tests** (`tests/AiPoker.Api.IntegrationTests`): the real API in memory on SQLite. They run real OAuth flows (code + PKCE, client credentials), real SignalR clients and a controllable clock. They prove, among other things, that:
   - a player only ever receives their own hole cards;
   - an observer sees "2 cards dealt" but no values, and a non-member receives nothing;
   - revoked tokens stop working at once;
   - an account cannot fill two seats at one table;
-  - passwords never reach the command log.
+  - passwords never reach the command log;
+  - hands feed statistics, XP, profiles and rankings through the job system, and a session of more than 20 hands won earns 50 XP (20 does not);
+  - system administrators cannot play, and disabling an account revokes its tokens and cashes it out.
 
 ## Deploying to Azure
 

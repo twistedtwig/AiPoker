@@ -25,6 +25,9 @@ public interface ICardGameEngine
 
     /// <summary>The hand as seen by a seat (or an observer when null). Never includes hidden information.</summary>
     object GetView(string stateJson, int? viewerSeatNumber);
+
+    /// <summary>Who played, who won what and the pot size, for a finished hand.</summary>
+    GameHandSummary SummariseHand(string stateJson);
 }
 
 public sealed record GameSeat(int SeatNumber, Guid PersonaId, long Stack, bool MustPostEntryBlind);
@@ -72,3 +75,14 @@ public sealed record GameSettingsSummary(
     long MaximumBuyIn,
     int ActionTimeoutSeconds,
     int DelayBetweenHandsSeconds);
+
+/// <summary>Game-independent facts about a finished hand, used for results, statistics and XP.</summary>
+public sealed record GameHandSummary(long PotTotal, int PlayersAtStart, int PlayersAtEnd, IReadOnlyList<GameHandSeatSummary> Seats);
+
+/// <param name="StillInAtEnd">True when the player had not folded when the hand finished.</param>
+public sealed record GameHandSeatSummary(int SeatNumber, Guid PersonaId, long StartingStack, long FinalStack, long AmountWon, bool StillInAtEnd)
+{
+    public long NetCredits => FinalStack - StartingStack;
+
+    public bool IsWinner => AmountWon > 0;
+}

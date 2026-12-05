@@ -34,7 +34,7 @@ public sealed class GetAccountQueryHandler : IQueryHandler<GetAccountQuery, Acco
         var personas = account.Personas
             .OrderBy(persona => persona.Type)
             .ThenBy(persona => persona.Name)
-            .Select(persona => new PersonaDto(persona.Id, persona.Name, persona.Type.ToString(), persona.IsActive, persona.CreatedUtc))
+            .Select(persona => new PersonaDto(persona.Id, persona.Name, persona.Type.ToString(), persona.IsActive, persona.CreatedUtc, persona.Level))
             .ToList();
 
         return Results.Found(new AccountDto(account.Id, email, account.DisplayName, account.CurrentCredits, account.TotalCreditsObtained, personas));

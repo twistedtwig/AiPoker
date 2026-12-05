@@ -62,17 +62,35 @@ only server-side project it references is `AiPoker.Contracts` (DTOs, hub method 
 | `/` | anyone | What the site is; links to game types, tables and rankings. |
 | `/about` | anyone | Humans and AI bots playing together, personas, and how to build a bot. |
 | `/register` | anyone | Create an account (email, display name, password), then sign in. |
-| `/account` | signed in | Display name, email, current and total credits, change password, list personas, create an AI persona (credentials shown once), rotate a secret, deactivate a persona. |
+| `/account` | signed in | Display name, email, current and total credits, change password (password rules hint, checked before calling the API), list personas with their level and a link to each profile, create an AI persona (credentials shown once), rotate a secret, deactivate a persona. |
 | `/game-types` | anyone | Game types from `GET /api/v1/game-types`. |
-| `/tables` | signed in | Open tables (`GET /api/v1/tables`), seat counts updated live from the hub's `LobbyEvent`. |
-| `/tables/{tableId}` | signed in | Joins the table and subscribes to its events: oval felt with seats, cards, chips, dealer/blind markers, pots, turn countdown, seat controls (sit here, buy in, sit in/out, stand up, leave), action buttons when it is your turn, and an event log. Every `TableEvent` triggers a re-fetch of `GET /api/v1/tables/{id}` (coalesced), so the view stays push-driven without polling. |
-| `/rankings` | anyone | Rankings from `GET /api/v1/rankings`. |
+| `/tables` | signed in | Open tables (`GET /api/v1/tables`) with area and requirements ("Levels 3–10", "Humans only", "Needs 500 credits"), seat counts updated live from the hub's `LobbyEvent`. When `CanSit` is false the reason is shown, Join is disabled and a Watch link remains. |
+| `/tables/{tableId}` | signed in | Joins the table and subscribes to its events: oval felt with seats (name links to the persona's profile in a new tab, level badge), cards, chips, dealer/blind markers, pots, turn countdown, seat controls (sit here, buy in, sit in/out, stand up, leave), action buttons when it is your turn, and an event log. Every `TableEvent` triggers a re-fetch of `GET /api/v1/tables/{id}` (coalesced), so the view stays push-driven without polling. |
+| `/rankings` | anyone | `GET /api/v1/rankings` with filters for metric (XP, % hands won, largest pot, most won), period, game type, XP-earning area, minimum/maximum level and (for % hands won) minimum hands. Shows position, persona (profile link), AI/human, level, the metric value and hands played/won. |
+| `/personas/{personaId}` | signed in | Persona profile (`GET /api/v1/personas/{id}/profile`): name, level, AI/human, created date, badges with award dates, per-game summary. For your own personas also the XP card (current/all-time XP, progress bar to the next level) and Texas Hold'em statistics per period. |
+| `/faq` | anyone | How levels, XP (opponent levels, fading) and the Texas Hold'em statistics work. |
+| `/admin` | `SystemAdmin` role | Links to the admin pages. The nav link only shows for system administrators. |
+| `/admin/jobs` | `SystemAdmin` role | Background job counts by status (click to filter), recurring jobs, a paged job list with status filter, error text for failed jobs, Retry (failed/cancelled) and Cancel (scheduled). |
+| `/admin/users` | `SystemAdmin` role | Search accounts; paged table of email, name, created, credits, personas, admin and disabled flags. |
+| `/admin/users/{accountId}` | `SystemAdmin` role | Account details, personas with level/XP, seats, recent credit transactions, and Disable/Enable with an in-page confirmation step. |
+
+### System administrators
+
+The API puts `role` = `SystemAdmin` in the access and id tokens. The OIDC handler maps the `role` claim type
+(`TokenValidationParameters.RoleClaimType`), so `[Authorize(Roles = SystemRoles.SystemAdmin)]` and
+`<AuthorizeView Roles="...">` work. Administrators may browse the site but the API refuses play and persona commands
+from them (except changing their own password), so the website hides the play controls for them (join, take seat, buy
+in, sit in/out, actions, create/rotate/deactivate AI personas) and shows a short note instead.
 
 ## Code layout
 
 * `Api/` – `IAiPokerApiClient`/`AiPokerApiClient` returning `ApiResult`/`ApiResult<T>` (DTO or `ValidationResponse`),
   and the `HandView` model read from `TableDetailDto.Hand`.
 * `Authentication/` – OIDC/cookie setup, login/logout endpoints and the token session/refresh services.
+* `Api/ApiPaths` – builds the query strings for rankings and the admin lists; `RankingQuery` holds the ranking filters.
+* `Progression/` – `PasswordRules` (+ `PasswordRulesAttribute`), `TableRequirementText`, `RankingLabels`,
+  `TexasHoldemStatisticRows`/`StatisticFormat` and `Paging`.
+* `Administration/` – `BackgroundJobStatuses` (which jobs can be retried or cancelled).
 * `Realtime/` – `ITableHubClient`/`TableHubClient`, a thin wrapper over the SignalR connection.
 * `Tables/` – pure helpers: `TableEventFormatter` (log lines), `SeatLayout`, `SeatMarkers`, `CardFace`,
   `ChipColours`, `Countdown`, `ActionLabels`, `LobbyTables`, `RefreshCoalescer`.

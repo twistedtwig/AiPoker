@@ -32,6 +32,7 @@
                     <div class="mb-3">
                         <label for="password" class="form-label">Password</label>
                         <InputText id="password" type="password" class="form-control" @bind-Value="_model.Password" autocomplete="new-password" />
+                        <div class="form-text password-hint">@PasswordRules.Hint</div>
                         <ValidationMessage For="() => _model.Password" />
                     </div>
                     <div class="mb-3">
@@ -80,7 +81,7 @@
         public string DisplayName { get; set; } = string.Empty;
 
         [Required]
-        [MinLength(8, ErrorMessage = "The password must be at least 8 characters.")]
+        [PasswordRules]
         public string Password { get; set; } = string.Empty;
 
         [Required]

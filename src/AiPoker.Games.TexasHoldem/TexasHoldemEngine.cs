@@ -191,6 +191,10 @@ public sealed class TexasHoldemEngine
             return TexasHoldemStepResult.Failure($"{action.Type} is not allowed. Allowed actions: {allowed}.");
         }
 
+        var amountToCallBefore = Math.Max(0, state.CurrentBet - player.StreetContribution);
+        var currentBetBefore = state.CurrentBet;
+        var potBefore = state.PotTotal;
+        var betsThisStreetBefore = state.BetsThisStreet;
         var amountAdded = 0L;
         switch (action.Type)
         {
@@ -236,6 +240,16 @@ public sealed class TexasHoldemEngine
 
         player.HasActedThisStreet = true;
         player.ActedAtFullRaiseLevel = state.FullRaiseLevel;
+        state.ActionHistory.Add(new TexasHoldemActionRecord(
+            state.Street,
+            player.SeatNumber,
+            ToActionKind(action.Type),
+            amountAdded,
+            amountToCallBefore,
+            currentBetBefore,
+            potBefore,
+            betsThisStreetBefore,
+            wasTimeout));
 
         var events = new List<GameEvent>
         {
@@ -321,8 +335,28 @@ public sealed class TexasHoldemEngine
     {
         var player = state.GetPlayer(seatNumber);
         var posted = Math.Min(amount, player.Stack);
+        var potBefore = state.PotTotal;
         PutChipsIn(player, posted);
+        var kind = blindType switch
+        {
+            BlindType.SmallBlind => TexasHoldemActionKind.SmallBlind,
+            BlindType.BigBlind => TexasHoldemActionKind.BigBlind,
+            _ => TexasHoldemActionKind.EntryBlind,
+        };
+        state.ActionHistory.Add(new TexasHoldemActionRecord(Street.PreFlop, seatNumber, kind, posted, 0, 0, potBefore, 0, false));
         events.Add(new BlindPostedEvent(seatNumber, blindType, posted, player.Stack, player.IsAllIn));
+    }
+
+    private static TexasHoldemActionKind ToActionKind(PlayerActionType actionType)
+    {
+        return actionType switch
+        {
+            PlayerActionType.Fold => TexasHoldemActionKind.Fold,
+            PlayerActionType.Check => TexasHoldemActionKind.Check,
+            PlayerActionType.Call => TexasHoldemActionKind.Call,
+            PlayerActionType.Bet => TexasHoldemActionKind.Bet,
+            _ => TexasHoldemActionKind.Raise,
+        };
     }
 
     /// <summary>New or returning players outside the blinds post a live big blind to be dealt in.</summary>

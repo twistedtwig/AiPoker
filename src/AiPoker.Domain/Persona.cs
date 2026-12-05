@@ -24,5 +24,17 @@ public class Persona
 
     public DateTimeOffset CreatedUtc { get; set; }
 
+    /// <summary>Starts at 1 and follows <see cref="CurrentXp"/>, so it can drop when XP decays.</summary>
+    public int Level { get; set; } = 1;
+
+    /// <summary>XP with older awards decayed: 100% today, falling to 0% at a year old.</summary>
+    public decimal CurrentXp { get; set; }
+
+    /// <summary>Every XP point ever earned, never decayed.</summary>
+    public decimal AllTimeXp { get; set; }
+
+    /// <summary>Concurrency token, renewed on every save, so two jobs cannot both add XP from the same starting value.</summary>
+    public Guid Version { get; set; }
+
     public ActorType ActorType => Type == PersonaType.Ai ? ActorType.Ai : ActorType.Human;
 }

@@ -32,6 +32,11 @@ public sealed class CommandDispatcher : ICommandDispatcher
 
     public async Task<ICommandResult> ExecuteAsync<TCommand>(TCommand command, CancellationToken cancellationToken = default) where TCommand : class, ICommand
     {
+        if (!SystemAdminCommandPolicy.IsAllowed(command))
+        {
+            return Results.Failure(FailureKind.Forbidden, SystemAdminCommandPolicy.RejectionMessage);
+        }
+
         var validation = Validate(command);
         if (validation is not null && !validation.Success)
         {

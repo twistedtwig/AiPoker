@@ -29,4 +29,7 @@ public class Hand
     public DateTimeOffset? CompletedUtc { get; set; }
 
     public int ActionCount { get; set; }
+
+    /// <summary>Set once the hand's statistics and XP have been processed, so the job is safe to run twice.</summary>
+    public DateTimeOffset? StatisticsProcessedUtc { get; set; }
 }

@@ -1,0 +1,13 @@
+<a class="persona-link" href="personas/@PersonaId" target="@(OpenInNewTab ? "_blank" : null)" rel="@(OpenInNewTab ? "noopener" : null)">@Name</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid PersonaId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Used at the poker table so following the link does not leave the table.</summary>
+    [Parameter]
+    public bool OpenInNewTab { get; set; }
+}

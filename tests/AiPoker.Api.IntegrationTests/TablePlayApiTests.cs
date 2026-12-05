@@ -213,9 +213,10 @@ public class TablePlayApiTests
             && entry.ActorType == (seatToAct == 1 ? "Human" : "Ai"));
         log.ShouldContain(entry => entry.ItemType!.Contains("MakePlayerActionCommand") && !entry.Success);
 
-        var rankings = await human.Client.GetFromJsonAsync<List<RankingDto>>("/api/v1/rankings", TestClients.JsonOptions);
-        rankings!.Count.ShouldBe(2);
-        rankings.ShouldContain(ranking => ranking.PersonaId == aiCredentials.PersonaId && ranking.IsAi);
+        await _factory.RunBackgroundJobsAsync();
+        var rankings = await human.Client.GetFromJsonAsync<RankingListDto>("/api/v1/rankings", TestClients.JsonOptions);
+        rankings!.Items.Count.ShouldBe(2);
+        rankings.Items.ShouldContain(ranking => ranking.PersonaId == aiCredentials.PersonaId && ranking.IsAi);
     }
 
     [Test]

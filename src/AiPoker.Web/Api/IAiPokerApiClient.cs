@@ -7,13 +7,19 @@ public interface IAiPokerApiClient
 {
     Task<ApiResult<IReadOnlyList<GameTypeDto>>> FindGameTypesAsync(CancellationToken cancellationToken = default);
 
-    Task<ApiResult<IReadOnlyList<RankingDto>>> FindRankingsAsync(CancellationToken cancellationToken = default);
+    Task<ApiResult<RankingListDto>> FindRankingsAsync(RankingQuery query, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<IReadOnlyList<AreaDto>>> FindAreasAsync(CancellationToken cancellationToken = default);
+
+    Task<ApiResult<PersonaProfileDto>> GetPersonaProfileAsync(Guid personaId, CancellationToken cancellationToken = default);
 
     Task<ApiResult<IReadOnlyList<TableSummaryDto>>> FindOpenTablesAsync(Guid? gameTypeId = null, CancellationToken cancellationToken = default);
 
     Task<ApiResult> RegisterAsync(RegisterAccountRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiResult<AccountDto>> GetAccountAsync(CancellationToken cancellationToken = default);
+
+    Task<ApiResult<CurrentActorDto>> GetCurrentActorAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResult> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken = default);
 
@@ -40,4 +46,20 @@ public interface IAiPokerApiClient
     Task<ApiResult> LeaveTableAsync(Guid tableId, CancellationToken cancellationToken = default);
 
     Task<ApiResult> ActAsync(Guid tableId, PlayerActionType actionType, long amount, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<PagedResult<AccountAdminSummaryDto>>> FindAdminAccountsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<AccountAdminDetailDto>> GetAdminAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
+
+    Task<ApiResult> DisableAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
+
+    Task<ApiResult> EnableAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<BackgroundJobOverviewDto>> GetJobOverviewAsync(CancellationToken cancellationToken = default);
+
+    Task<ApiResult<PagedResult<BackgroundJobDto>>> FindJobsAsync(string? status, string? jobType, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    Task<ApiResult> RetryJobAsync(Guid jobId, CancellationToken cancellationToken = default);
+
+    Task<ApiResult> CancelJobAsync(Guid jobId, CancellationToken cancellationToken = default);
 }

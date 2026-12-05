@@ -18,7 +18,12 @@ public sealed record EnsureTableCommand(
     int MaximumSeats,
     bool IsPublic,
     bool IsOpen,
-    string? SettingsJson) : ICommand;
+    string? SettingsJson,
+    Guid? AreaId = null,
+    int? MinimumLevel = null,
+    int? MaximumLevel = null,
+    long? MinimumAccountCredits = null,
+    AllowedPersonaTypes AllowedPersonaTypes = AllowedPersonaTypes.Any) : ICommand;
 
 public sealed class EnsureTableCommandProfile : ClassValidationProfile
 {
@@ -77,6 +82,17 @@ public sealed class EnsureTableCommandHandler : ICommandHandler<EnsureTableComma
             return Results.Failure(FailureKind.Invalid, $"{engine.Definition.Name} allows at most {engine.Definition.MaximumPlayers} seats.", "maximumSeats");
         }
 
+        var areaId = command.AreaId ?? Area.PublicAreaId;
+        if (!await _dbContext.Areas.AnyAsync(area => area.Id == areaId, cancellationToken))
+        {
+            return Results.Failure(FailureKind.Invalid, "Unknown area.", "areaId");
+        }
+
+        if (command.MinimumLevel is not null && command.MaximumLevel is not null && command.MinimumLevel > command.MaximumLevel)
+        {
+            return Results.Failure(FailureKind.Invalid, "The minimum level cannot be above the maximum level.", "minimumLevel");
+        }
+
         var table = new Table
         {
             Id = command.TableId,
@@ -86,6 +102,11 @@ public sealed class EnsureTableCommandHandler : ICommandHandler<EnsureTableComma
             MaximumSeats = command.MaximumSeats,
             IsPublic = command.IsPublic,
             IsOpen = command.IsOpen,
+            AreaId = areaId,
+            MinimumLevel = command.MinimumLevel,
+            MaximumLevel = command.MaximumLevel,
+            MinimumAccountCredits = command.MinimumAccountCredits,
+            AllowedPersonaTypes = command.AllowedPersonaTypes,
             SettingsJson = settingsJson,
             CreatedUtc = _timeProvider.GetUtcNow(),
             Version = Guid.NewGuid(),
@@ -150,11 +171,13 @@ public sealed class TakeSeatCommandProfile : ClassValidationProfile
 
 public sealed class TakeSeatCommandHandler : ICommandHandler<TakeSeatCommand>
 {
+    private readonly IAppDbContext _dbContext;
     private readonly TableWorkflow _workflow;
     private readonly ITableLockProvider _lockProvider;
 
-    public TakeSeatCommandHandler(TableWorkflow workflow, ITableLockProvider lockProvider)
+    public TakeSeatCommandHandler(IAppDbContext dbContext, TableWorkflow workflow, ITableLockProvider lockProvider)
     {
+        _dbContext = dbContext;
         _workflow = workflow;
         _lockProvider = lockProvider;
     }
@@ -196,6 +219,17 @@ public sealed class TakeSeatCommandHandler : ICommandHandler<TakeSeatCommand>
             return Results.Failure(FailureKind.Conflict, "That seat is taken.");
         }
 
+        var accountCredits = await _dbContext.Accounts
+            .Where(account => account.Id == persona.AccountId)
+            .Select(account => account.CurrentCredits)
+            .SingleAsync(cancellationToken);
+        var reason = TableRequirements.FindReasonCannotSit(table, persona, accountCredits);
+        if (reason is not null)
+        {
+            return Results.Failure(FailureKind.Forbidden, reason);
+        }
+
+        _workflow.OpenSession(table, persona);
         seat.PersonaId = persona.Id;
         seat.Persona = persona;
         seat.AccountId = persona.AccountId;
@@ -271,6 +305,12 @@ public sealed class BuyInCommandHandler : ICommandHandler<BuyInCommand>
         }
 
         _dbContext.CreditTransactions.Add(account.MoveCreditsToTable(Guid.NewGuid(), command.Amount, table.Id, _workflow.Now));
+        var session = await _workflow.FindOpenSessionAsync(table.Id, command.Actor.PersonaId, cancellationToken);
+        if (session is not null)
+        {
+            session.TotalBoughtIn += command.Amount;
+        }
+
         seat.Stack = newStack;
         table.Touch();
 

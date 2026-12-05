@@ -1,4 +1,6 @@
 using AiPoker.Application.Common;
+using AiPoker.Application.Jobs;
+using AiPoker.Domain;
 using AiPoker.Application.Tables;
 using AiPoker.Games.TexasHoldem;
 using AiPoker.Infrastructure.Identity;
@@ -41,7 +43,30 @@ public sealed class DatabaseInitializer
         await EnsureWebClientAsync(services.GetRequiredService<IOpenIddictApplicationManager>(), cancellationToken);
         await EnsureScopesAsync(services.GetRequiredService<IOpenIddictScopeManager>(), cancellationToken);
         await EnsureAdminsAsync(services.GetRequiredService<RoleManager<IdentityRole<Guid>>>(), services.GetRequiredService<UserManager<ApplicationUser>>());
-        await EnsureDefaultTableAsync(services.GetRequiredService<ICommandDispatcher>(), cancellationToken);
+        var dispatcher = services.GetRequiredService<ICommandDispatcher>();
+        await ExecuteSeedCommandAsync(
+            dispatcher,
+            new EnsureAreaCommand(ActorContext.System, Area.PublicAreaId, AreaType.Public, "Public", EarnsXp: true),
+            cancellationToken);
+        await EnsureDefaultTableAsync(dispatcher, cancellationToken);
+        await ExecuteSeedCommandAsync(
+            dispatcher,
+            new EnsureRecurringJobCommand(ActorContext.System, "Nightly XP decay", BackgroundJobTypes.RecalculateCurrentXp, "5 0 * * *"),
+            cancellationToken);
+        await ExecuteSeedCommandAsync(
+            dispatcher,
+            new EnsureRecurringJobCommand(ActorContext.System, "Purge finished jobs", BackgroundJobTypes.PurgeCompletedJobs, "30 3 * * *"),
+            cancellationToken);
+    }
+
+    private async Task ExecuteSeedCommandAsync<TCommand>(ICommandDispatcher dispatcher, TCommand command, CancellationToken cancellationToken)
+        where TCommand : class, HoH.Architecture.CQRS.Command.ICommand
+    {
+        var result = await dispatcher.ExecuteAsync(command, cancellationToken);
+        if (!result.Success)
+        {
+            _logger.LogError("Start-up command {Command} failed: {Messages}", typeof(TCommand).Name, string.Join(" ", result.Messages.Select(message => message.Text)));
+        }
     }
 
     private static async Task PrepareDatabaseAsync(DbContext dbContext, CancellationToken cancellationToken)
@@ -112,17 +137,17 @@ public sealed class DatabaseInitializer
 
     private async Task EnsureAdminsAsync(RoleManager<IdentityRole<Guid>> roleManager, UserManager<ApplicationUser> userManager)
     {
-        if (!await roleManager.RoleExistsAsync(AiPokerClaims.AdminRole))
+        if (!await roleManager.RoleExistsAsync(AiPokerClaims.SystemAdminRole))
         {
-            await roleManager.CreateAsync(new IdentityRole<Guid>(AiPokerClaims.AdminRole));
+            await roleManager.CreateAsync(new IdentityRole<Guid>(AiPokerClaims.SystemAdminRole));
         }
 
         foreach (var email in _configuration.GetSection("Auth:AdminEmails").Get<string[]>() ?? [])
         {
             var user = await userManager.FindByEmailAsync(email);
-            if (user is not null && !await userManager.IsInRoleAsync(user, AiPokerClaims.AdminRole))
+            if (user is not null && !await userManager.IsInRoleAsync(user, AiPokerClaims.SystemAdminRole))
             {
-                await userManager.AddToRoleAsync(user, AiPokerClaims.AdminRole);
+                await userManager.AddToRoleAsync(user, AiPokerClaims.SystemAdminRole);
             }
         }
     }

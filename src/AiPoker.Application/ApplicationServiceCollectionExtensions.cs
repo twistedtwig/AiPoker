@@ -1,4 +1,7 @@
 using AiPoker.Application.Common;
+using AiPoker.Application.Jobs;
+using AiPoker.Application.Progression;
+using AiPoker.Application.Statistics;
 using AiPoker.Application.Tables;
 using AiPoker.Games.Abstractions;
 using HoH.Architecture.scaffolding.Extensions;
@@ -22,6 +25,22 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddSingleton<IGameEngineRegistry, GameEngineRegistry>();
         services.AddScoped<ICommandDispatcher, CommandDispatcher>();
         services.AddScoped<TableWorkflow>();
+
+        services.AddOptions<BackgroundJobOptions>();
+        services.AddScoped<IBackgroundJobScheduler, BackgroundJobScheduler>();
+        services.AddSingleton<BackgroundJobRunner>();
+        services.AddScoped<IBackgroundJobHandler, CalculateHandStatisticsJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, RollUpPersonaStatisticsJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, RebuildPersonaStatisticsJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, ProcessTableSessionJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, RecalculateCurrentXpJobHandler>();
+        services.AddScoped<IBackgroundJobHandler, PurgeCompletedJobsHandler>();
+
+        services.AddScoped<XpService>();
+        services.AddScoped<BadgeAwarder>();
+        services.TryAddSingleton<IBadgeCatalog, CodeBadgeCatalog>();
+        services.AddScoped<HandOutcomeStatistics>();
+        services.AddScoped<IGameStatisticsModule, TexasHoldemStatisticsModule>();
         return services;
     }
 }

@@ -1,0 +1,31 @@
+@if (PageCount > 1)
+{
+    <nav class="d-flex align-items-center gap-2 pager" aria-label="Pages">
+        <button type="button" class="btn btn-sm btn-outline-secondary pager-previous" disabled="@(Page <= 1 || IsBusy)" @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">Previous</button>
+        <span class="small pager-status">Page @Page of @PageCount (@TotalCount total)</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary pager-next" disabled="@(Page >= PageCount || IsBusy)" @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">Next</button>
+    </nav>
+}
+else
+{
+    <div class="small text-muted pager-status">@TotalCount total</div>
+}
+
+@code {
+    [Parameter]
+    public int Page { get; set; } = 1;
+
+    [Parameter]
+    public int PageSize { get; set; } = 25;
+
+    [Parameter]
+    public int TotalCount { get; set; }
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+
+    private int PageCount => Paging.CountPages(TotalCount, PageSize);
+}

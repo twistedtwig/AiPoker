@@ -15,6 +15,11 @@ public class Account
 
     public DateTimeOffset CreatedUtc { get; set; }
 
+    /// <summary>A disabled account cannot sign in, get tokens or play.</summary>
+    public bool IsDisabled { get; set; }
+
+    public DateTimeOffset? DisabledUtc { get; set; }
+
     public List<Persona> Personas { get; set; } = [];
 
     public CreditTransaction GrantCredits(Guid transactionId, long amount, CreditTransactionType type, DateTimeOffset now)

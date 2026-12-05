@@ -1,0 +1,28 @@
+@page "/admin"
+@attribute [Authorize(Roles = SystemRoles.SystemAdmin)]
+
+<PageTitle>Admin - AI Poker</PageTitle>
+
+<h1>System administration</h1>
+<p class="text-muted">Look after the accounts and background jobs of the AI Poker server.</p>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Background jobs</h2>
+                <p class="card-text">Job counts by status, recurring jobs, failures with their errors, and retry or cancel.</p>
+                <a class="btn btn-primary admin-jobs-link" href="admin/jobs">Open jobs</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Users</h2>
+                <p class="card-text">Search accounts, see their personas, seats and credit history, and disable or enable them.</p>
+                <a class="btn btn-primary admin-users-link" href="admin/users">Open users</a>
+            </div>
+        </div>
+    </div>
+</div>
