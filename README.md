@@ -83,7 +83,7 @@ Each project has its own README with more detail. The game database uses the def
 git clone --recurse-submodules <repo-url> aiPoker
 cd aiPoker
 dotnet dev-certs https --trust              # once per machine
-docker compose up -d                        # SQL Server on localhost:1433
+docker compose up -d                        # SQL Server on localhost:1433 (see "Looking at the database" if SQL Server is also installed locally)
 dotnet build AiPoker.slnx -p:NuGetAudit=false
 dotnet run --project src/AiPoker.Api        # https://localhost:7080 (API reference at /scalar)
 dotnet run --project src/AiPoker.Web        # https://localhost:7180
@@ -92,6 +92,39 @@ dotnet run --project src/AiPoker.Web        # https://localhost:7180
 If you already cloned without submodules: `git submodule update --init`.
 
 On first start the API creates and migrates both databases (`AiPokerGame` and `AiPokerCommandLog`), registers the website's OAuth client, and opens the default table. Any SQL Server works; change `ConnectionStrings:GameDb` and `ConnectionStrings:CommandLogDb` in `src/AiPoker.Api/appsettings.Development.json` (or user secrets).
+
+### Looking at the database (SQL Server Management Studio)
+
+The Docker container publishes SQL Server on port 1433 of the host, so SSMS on Windows can connect to it directly:
+
+| Field | Value |
+|---|---|
+| Server name | `localhost,1433` (a comma, not a colon) |
+| Authentication | SQL Server Authentication |
+| Login / password | `sa` / `AiPoker_Dev_Passw0rd!` (from `docker-compose.yml`) |
+| Encryption | Mandatory with **Trust server certificate** ticked, or Optional |
+
+`AiPokerGame` holds the game data (default schema), statistics and XP (`stats`), background jobs (`jobs`) and the sign-in tables. `AiPokerCommandLog` holds every command and query that ran, with passwords redacted. Both appear after the API has started once.
+
+From inside the dev container, `localhost` is the container itself; use `host.docker.internal,1433` there (e.g. for `dotnet ef database update`).
+
+**If SQL Server is also installed on the machine itself**, it may already be listening on port 1433:
+
+- A default instance (`MSSQLSERVER`) listens on 1433 unless configured otherwise.
+- A named instance (`localhost\SQLEXPRESS`) normally uses a dynamic port, but can be set to a fixed one, including 1433.
+
+If 1433 is taken, `docker compose up` fails with "port is already allocated". Worse, the container can start while `localhost,1433` still reaches the local instance, so the API and SSMS quietly use the wrong server. If you can connect to plain `localhost` without an instance name, something on the machine is answering on 1433. Check what owns the port (PowerShell):
+
+```powershell
+Get-NetTCPConnection -LocalPort 1433 -State Listen -ErrorAction SilentlyContinue |
+  Select-Object LocalAddress, OwningProcess, @{n='Process';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
+```
+
+`sqlservr` means the local instance has it; `com.docker.backend` or `wslrelay` means it is the container. To run both side by side, move the container to another host port:
+
+1. In `docker-compose.yml`, change the port mapping to `"14330:1433"` and run `docker compose up -d` again.
+2. In `src/AiPoker.Api/appsettings.Development.json`, change both connection strings to `Server=localhost,14330;...`.
+3. In SSMS, connect to `localhost,14330` for this project and to `localhost\<instance>` for your own server.
 
 To make an account a system administrator, add its email to `Auth:AdminEmails` and restart the API. Administrators cannot play, so use a separate account for that.
 
