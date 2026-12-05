@@ -1,0 +1,266 @@
+@page "/admin/users/{AccountId:guid}"
+@attribute [Authorize(Roles = SystemRoles.SystemAdmin)]
+@inject IAiPokerApiClient Api
+
+<PageTitle>@(_account?.Email ?? "User") - AI Poker</PageTitle>
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="admin">Admin</a></li>
+        <li class="breadcrumb-item"><a href="admin/users">Users</a></li>
+        <li class="breadcrumb-item active">@(_account?.Email ?? "User")</li>
+    </ol>
+</nav>
+
+<ApiErrors Result="_loadResult" ReturnUrl="@($"/admin/users/{AccountId}")" />
+
+@if (_loadResult is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_account is { } account)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h1 class="mb-0 user-email">@account.Email</h1>
+        @if (account.IsSystemAdmin)
+        {
+            <span class="badge text-bg-dark">Admin</span>
+        }
+        @if (account.IsDisabled)
+        {
+            <span class="badge text-bg-danger user-disabled">Disabled</span>
+        }
+    </div>
+
+    <ApiErrors Result="_commandResult" ReturnUrl="@($"/admin/users/{AccountId}")" />
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Account</h2>
+                    <dl class="row mb-3">
+                        <dt class="col-sm-5">Display name</dt>
+                        <dd class="col-sm-7">@account.DisplayName</dd>
+                        <dt class="col-sm-5">Created (UTC)</dt>
+                        <dd class="col-sm-7">@StatisticFormat.FormatDateTime(account.CreatedUtc)</dd>
+                        <dt class="col-sm-5">Current credits</dt>
+                        <dd class="col-sm-7">@account.CurrentCredits</dd>
+                        <dt class="col-sm-5">Total credits obtained</dt>
+                        <dd class="col-sm-7">@account.TotalCreditsObtained</dd>
+                        @if (account.IsDisabled)
+                        {
+                            <dt class="col-sm-5">Disabled (UTC)</dt>
+                            <dd class="col-sm-7">@StatisticFormat.FormatDateTime(account.DisabledUtc)</dd>
+                        }
+                    </dl>
+
+                    @if (_isConfirming)
+                    {
+                        <div class="alert alert-warning mb-0 confirm-toggle">
+                            @if (account.IsDisabled)
+                            {
+                                <p class="mb-2">Enable @account.Email? They will be able to sign in again.</p>
+                                <button type="button" class="btn btn-sm btn-success confirm-enable" disabled="@_isBusy" @onclick="EnableAsync">Yes, enable</button>
+                            }
+                            else
+                            {
+                                <p class="mb-2">Disable @account.Email? They will not be able to sign in, their tokens are revoked and their personas leave their tables.</p>
+                                <button type="button" class="btn btn-sm btn-danger confirm-disable" disabled="@_isBusy" @onclick="DisableAsync">Yes, disable</button>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-1 cancel-toggle" @onclick="() => _isConfirming = false">Cancel</button>
+                        </div>
+                    }
+                    else if (account.IsDisabled)
+                    {
+                        <button type="button" class="btn btn-success enable-account" disabled="@_isBusy" @onclick="() => _isConfirming = true">Enable account</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-danger disable-account" disabled="@_isBusy" @onclick="() => _isConfirming = true">Disable account</button>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <h2 class="h5">Personas</h2>
+            @if (account.Personas.Count == 0)
+            {
+                <p class="text-muted personas-empty">No personas.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle admin-personas">
+                        <thead>
+                            <tr><th>Name</th><th>Type</th><th>Status</th><th class="text-end">Level</th><th class="text-end">Current XP</th><th class="text-end">All-time XP</th><th>Created (UTC)</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var persona in account.Personas)
+                            {
+                                <tr class="admin-persona-row">
+                                    <td><PersonaLink PersonaId="persona.PersonaId" Name="@persona.Name" /></td>
+                                    <td>@persona.Type</td>
+                                    <td>@(persona.IsActive ? "Active" : "Deactivated")</td>
+                                    <td class="text-end">@persona.Level</td>
+                                    <td class="text-end">@StatisticFormat.Format(persona.CurrentXp, false)</td>
+                                    <td class="text-end">@StatisticFormat.Format(persona.AllTimeXp, false)</td>
+                                    <td>@StatisticFormat.FormatDate(persona.CreatedUtc)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <h2 class="h5 mt-3">Seats</h2>
+            @if (account.Seats.Count == 0)
+            {
+                <p class="text-muted seats-empty">Not sitting at any table.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle admin-seats">
+                        <thead>
+                            <tr><th>Table</th><th>Seat</th><th>Persona</th><th class="text-end">Stack</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var seat in account.Seats)
+                            {
+                                <tr class="admin-seat-row">
+                                    <td>@seat.TableName</td>
+                                    <td>@seat.SeatNumber</td>
+                                    <td>@PersonaName(account, seat.PersonaId)</td>
+                                    <td class="text-end">@seat.Stack</td>
+                                    <td>@seat.Status</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <h2 class="h5 mt-4">Recent credit transactions</h2>
+    @if (account.RecentTransactions.Count == 0)
+    {
+        <p class="text-muted transactions-empty">No transactions.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle admin-transactions">
+                <thead>
+                    <tr><th>When (UTC)</th><th>Type</th><th class="text-end">Amount</th><th class="text-end">Balance after</th><th>Table</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var transaction in account.RecentTransactions)
+                    {
+                        <tr class="admin-transaction-row">
+                            <td>@StatisticFormat.FormatDateTime(transaction.CreatedUtc)</td>
+                            <td>@transaction.Type</td>
+                            <td class="text-end @(transaction.Amount < 0 ? "text-danger" : "text-success")">@transaction.Amount</td>
+                            <td class="text-end">@transaction.BalanceAfter</td>
+                            <td class="small text-muted">@TableName(account, transaction.TableId)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private ApiResult<AccountAdminDetailDto>? _loadResult;
+    private AccountAdminDetailDto? _account;
+    private ApiResult? _commandResult;
+    private bool _isConfirming;
+    private bool _isBusy;
+
+    [Parameter]
+    public Guid AccountId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        if (_account?.AccountId == AccountId)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private static string PersonaName(AccountAdminDetailDto account, Guid personaId)
+    {
+        return account.Personas.FirstOrDefault(persona => persona.PersonaId == personaId)?.Name ?? personaId.ToString();
+    }
+
+    private static string TableName(AccountAdminDetailDto account, Guid? tableId)
+    {
+        if (tableId is not { } id)
+        {
+            return string.Empty;
+        }
+
+        return account.Seats.FirstOrDefault(seat => seat.TableId == id)?.TableName ?? id.ToString();
+    }
+
+    private async Task LoadAsync()
+    {
+        var accountId = AccountId;
+        if (_account?.AccountId != accountId)
+        {
+            _account = null;
+            _commandResult = null;
+            _isConfirming = false;
+        }
+
+        _loadResult = await Api.GetAdminAccountAsync(accountId);
+        if (_loadResult.Value is { } loaded && loaded.AccountId == AccountId)
+        {
+            _account = loaded;
+        }
+    }
+
+    private Task DisableAsync()
+    {
+        return RunCommandAsync(accountId => Api.DisableAccountAsync(accountId));
+    }
+
+    private Task EnableAsync()
+    {
+        return RunCommandAsync(accountId => Api.EnableAccountAsync(accountId));
+    }
+
+    /// <summary>Acts on the account being shown, never on a route parameter whose account has not loaded.</summary>
+    private async Task RunCommandAsync(Func<Guid, Task<ApiResult>> commandAsync)
+    {
+        if (_account is not { } account || account.AccountId != AccountId)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            _commandResult = await commandAsync(account.AccountId);
+            _isConfirming = false;
+            if (_commandResult.IsSuccess)
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

@@ -1,6 +1,6 @@
 using AiPoker.Api.Auth;
 using AiPoker.Application.Common;
-using AiPoker.Application.Tables;
+using AiPoker.Application.Tables.IsTableMember;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 

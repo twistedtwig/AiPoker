@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Web.Api;
 using AiPoker.Web.Authentication;
 using Microsoft.AspNetCore.SignalR.Client;

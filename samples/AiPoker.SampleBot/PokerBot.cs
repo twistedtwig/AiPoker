@@ -1,8 +1,9 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Realtime;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,8 @@ public sealed class PokerBot : IAsyncDisposable
     };
 
     private readonly BotOptions _options;
+    private readonly HttpClient _tokenClient;
+    private readonly BotTokenProvider _tokenProvider;
     private readonly HttpClient _httpClient;
     private readonly SemaphoreSlim _actionLock = new(1, 1);
     private HubConnection? _hub;
@@ -30,27 +33,30 @@ public sealed class PokerBot : IAsyncDisposable
     public PokerBot(BotOptions options)
     {
         _options = options;
-        _httpClient = new HttpClient { BaseAddress = new Uri(options.ApiBaseUrl) };
+        var baseAddress = new Uri(options.ApiBaseUrl);
+        _tokenClient = new HttpClient { BaseAddress = baseAddress };
+        _tokenProvider = new BotTokenProvider(_tokenClient, options, TimeProvider.System);
+        _httpClient = new HttpClient(new BearerTokenHandler(_tokenProvider, new HttpClientHandler())) { BaseAddress = baseAddress };
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var accessToken = await GetAccessTokenAsync(cancellationToken);
-        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
         var actor = await _httpClient.GetFromJsonAsync<CurrentActorDto>("api/v1/accounts/me/actor", JsonOptions, cancellationToken);
         Console.WriteLine($"Signed in as {actor!.PersonaName} ({actor.ActorType}).");
 
-        _tableId = _options.TableId ?? await FindTableWithFreeSeatAsync(cancellationToken);
+        _tableId = _options.TableId ?? await GetTableWithFreeSeatAsync(cancellationToken);
         var detail = await PostForDetailAsync($"api/v1/tables/{_tableId}/join", cancellationToken);
         Console.WriteLine($"Joined {detail.Name}.");
 
         _hub = new HubConnectionBuilder()
-            .WithUrl(new Uri(_httpClient.BaseAddress!, GameHubContract.HubPath), options => options.AccessTokenProvider = () => Task.FromResult<string?>(accessToken))
+            .WithUrl(
+                new Uri(_httpClient.BaseAddress!, GameHubContract.HubPath),
+                options => options.AccessTokenProvider = async () => await _tokenProvider.GetAccessTokenAsync(CancellationToken.None))
             .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
             .WithAutomaticReconnect()
             .Build();
-        _hub.On<TableEventEnvelope>(GameHubContract.TableEvent, envelope => _ = OnTableEventAsync(envelope, cancellationToken));
+        _hub.On<TableEventEnvelope>(GameHubContract.TableEvent, envelope => _ = RunSafelyAsync(() => OnTableEventAsync(envelope, cancellationToken)));
+        _hub.Reconnected += _ => RunSafelyAsync(() => OnReconnectedAsync(cancellationToken));
         await _hub.StartAsync(cancellationToken);
         await _hub.InvokeAsync(GameHubContract.SubscribeToTable, _tableId, cancellationToken);
 
@@ -78,27 +84,40 @@ public sealed class PokerBot : IAsyncDisposable
         }
 
         _httpClient.Dispose();
+        _tokenClient.Dispose();
     }
 
-    private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
+    /// <summary>Event handlers run fire-and-forget, so their errors are written out instead of being lost.</summary>
+    private static async Task RunSafelyAsync(Func<Task> work)
     {
-        var response = await _httpClient.PostAsync("connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        try
         {
-            ["grant_type"] = "client_credentials",
-            ["client_id"] = _options.ClientId,
-            ["client_secret"] = _options.ClientSecret,
-            ["scope"] = "aipoker_api",
-        }), cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        if (!response.IsSuccessStatusCode)
+            await work();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            throw new InvalidOperationException($"Could not get a token: {body}");
+            Console.Error.WriteLine($"  Error: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Group membership belongs to the old connection, so subscribe again. Turns may have timed out while disconnected:
+    /// sit back in, then act if it is our turn now, since that event was missed.
+    /// </summary>
+    private async Task OnReconnectedAsync(CancellationToken cancellationToken)
+    {
+        Console.WriteLine("Reconnected; subscribing to the table again.");
+        await _hub!.InvokeAsync(GameHubContract.SubscribeToTable, _tableId, cancellationToken);
+        var sitIn = await _httpClient.PostAsync($"api/v1/tables/{_tableId}/sit-in", null, cancellationToken);
+        if (!sitIn.IsSuccessStatusCode)
+        {
+            Console.WriteLine($"  Sit in: {(int)sitIn.StatusCode} {await sitIn.Content.ReadAsStringAsync(cancellationToken)}");
         }
 
-        return JsonDocument.Parse(body).RootElement.GetProperty("access_token").GetString()!;
+        await ActIfMyTurnAsync(cancellationToken);
     }
 
-    private async Task<Guid> FindTableWithFreeSeatAsync(CancellationToken cancellationToken)
+    private async Task<Guid> GetTableWithFreeSeatAsync(CancellationToken cancellationToken)
     {
         var tables = await _httpClient.GetFromJsonAsync<List<TableSummaryDto>>("api/v1/tables", JsonOptions, cancellationToken) ?? [];
         var table = tables.FirstOrDefault(candidate => candidate.SeatsTaken < candidate.MaximumSeats)
@@ -130,13 +149,21 @@ public sealed class PokerBot : IAsyncDisposable
             return;
         }
 
+        await ActIfMyTurnAsync(cancellationToken);
+    }
+
+    private async Task ActIfMyTurnAsync(CancellationToken cancellationToken)
+    {
         await _actionLock.WaitAsync(cancellationToken);
         try
         {
             var detail = await _httpClient.GetFromJsonAsync<JsonElement>($"api/v1/tables/{_tableId}", JsonOptions, cancellationToken);
-            var hand = detail.GetProperty("hand");
-            var options = hand.GetProperty("myActionOptions");
-            if (options.ValueKind == JsonValueKind.Null)
+            if (!detail.TryGetProperty("hand", out var hand) || hand.ValueKind == JsonValueKind.Null)
+            {
+                return;
+            }
+
+            if (!hand.TryGetProperty("myActionOptions", out var options) || options.ValueKind == JsonValueKind.Null)
             {
                 return;
             }

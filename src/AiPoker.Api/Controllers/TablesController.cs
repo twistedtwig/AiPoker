@@ -1,8 +1,17 @@
 using AiPoker.Api.Auth;
 using AiPoker.Api.Realtime;
 using AiPoker.Application.Common;
-using AiPoker.Application.Tables;
-using AiPoker.Contracts;
+using AiPoker.Application.Tables.BuyIn;
+using AiPoker.Application.Tables.FindOpenTables;
+using AiPoker.Application.Tables.GetTableDetail;
+using AiPoker.Application.Tables.JoinTable;
+using AiPoker.Application.Tables.LeaveTable;
+using AiPoker.Application.Tables.MakePlayerAction;
+using AiPoker.Application.Tables.SitIn;
+using AiPoker.Application.Tables.SitOut;
+using AiPoker.Application.Tables.StandUp;
+using AiPoker.Application.Tables.TakeSeat;
+using AiPoker.Contracts.Tables;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,7 +34,7 @@ public sealed class TablesController : ApiControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TableSummaryDto>>> FindOpenTablesAsync([FromQuery] Guid? gameTypeId, CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.QueryAsync<FindOpenTablesQuery, TableSummaryList>(new FindOpenTablesQuery(gameTypeId), cancellationToken);
+        var result = await _dispatcher.QueryAsync<FindOpenTablesQuery, TableSummaryList>(new FindOpenTablesQuery(gameTypeId, User.GetActor()), cancellationToken);
         return result.Success ? Ok(result.Result.Items) : FromFailure(result);
     }
 

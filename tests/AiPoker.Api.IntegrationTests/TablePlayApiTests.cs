@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AiPoker.Api.Hosting;
 using AiPoker.Api.IntegrationTests.Support;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using AiPoker.Domain;
 using AiPoker.Games.Abstractions;
 using AiPoker.Games.TexasHoldem;
@@ -84,6 +86,22 @@ public class TablePlayApiTests
         detail.Seats.ShouldAllBe(seat => seat.IsFree);
         detail.Seats.Select(seat => seat.SeatNumber).ShouldBe([1, 2, 3, 4, 5, 6]);
         detail.Hand.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task DeactivatePersona_GivenSeatedAiPersona_StandsItUpAndReturnsItsChips()
+    {
+        var owner = await TestClients.RegisterAndSignInAsync(_factory);
+        var (credentials, aiClient, _) = await TestClients.CreateAiPersonaAsync(_factory, owner, "RoboQuitter");
+        await SeatAndBuyInAsync(aiClient, 2, 100);
+        (await owner.Client.GetFromJsonAsync<AccountDto>("/api/v1/accounts/me", TestClients.JsonOptions))!.CurrentCredits.ShouldBe(Account.RegistrationCredits - 100);
+
+        (await owner.Client.DeleteAsync($"/api/v1/accounts/me/personas/{credentials.PersonaId}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await owner.Client.GetFromJsonAsync<AccountDto>("/api/v1/accounts/me", TestClients.JsonOptions))!.CurrentCredits.ShouldBe(Account.RegistrationCredits);
+        (await owner.Client.PostAsync($"/api/v1/tables/{TableId}/join", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var detail = await owner.Client.GetFromJsonAsync<TableDetailDto>($"/api/v1/tables/{TableId}", TestClients.JsonOptions);
+        detail!.Seats.Single(seat => seat.SeatNumber == 2).IsFree.ShouldBeTrue();
     }
 
     [Test]
@@ -213,9 +231,10 @@ public class TablePlayApiTests
             && entry.ActorType == (seatToAct == 1 ? "Human" : "Ai"));
         log.ShouldContain(entry => entry.ItemType!.Contains("MakePlayerActionCommand") && !entry.Success);
 
-        var rankings = await human.Client.GetFromJsonAsync<List<RankingDto>>("/api/v1/rankings", TestClients.JsonOptions);
-        rankings!.Count.ShouldBe(2);
-        rankings.ShouldContain(ranking => ranking.PersonaId == aiCredentials.PersonaId && ranking.IsAi);
+        await _factory.RunBackgroundJobsAsync();
+        var rankings = await human.Client.GetFromJsonAsync<RankingListDto>("/api/v1/rankings", TestClients.JsonOptions);
+        rankings!.Items.Count.ShouldBe(2);
+        rankings.Items.ShouldContain(ranking => ranking.PersonaId == aiCredentials.PersonaId && ranking.IsAi);
     }
 
     [Test]

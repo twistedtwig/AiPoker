@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 
 namespace AiPoker.Web.Tables;
 

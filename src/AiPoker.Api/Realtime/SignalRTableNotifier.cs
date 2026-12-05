@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AiPoker.Application.Common;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Games.Abstractions;
 using Microsoft.AspNetCore.SignalR;
 

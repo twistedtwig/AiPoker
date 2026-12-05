@@ -1,0 +1,114 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = SystemRoles.SystemAdmin)]
+@inject IAiPokerApiClient Api
+
+<PageTitle>Users - AI Poker</PageTitle>
+
+<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="admin">Admin</a></li><li class="breadcrumb-item active">Users</li></ol></nav>
+<h1>Users</h1>
+
+<form class="row g-2 mb-3 user-search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+    <div class="col-sm-8 col-md-6">
+        <label for="user-search" class="visually-hidden">Search</label>
+        <input id="user-search" type="search" class="form-control" placeholder="Search by email or name" @bind="_search" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary" disabled="@_isBusy">Search</button>
+    </div>
+</form>
+
+<ApiErrors Result="_result" ReturnUrl="/admin/users" />
+
+@if (_result is null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (_result.Value is { } accounts)
+{
+    @if (accounts.Items.Count == 0)
+    {
+        <p class="text-muted users-empty">No accounts found.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle users-table">
+                <thead>
+                    <tr><th>Email</th><th>Name</th><th>Created (UTC)</th><th class="text-end">Credits</th><th class="text-end">Personas</th><th>Admin</th><th>Disabled</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var account in accounts.Items)
+                    {
+                        <tr class="user-row">
+                            <td><a href="admin/users/@account.AccountId">@account.Email</a></td>
+                            <td>@account.DisplayName</td>
+                            <td>@StatisticFormat.FormatDateTime(account.CreatedUtc)</td>
+                            <td class="text-end">@account.CurrentCredits</td>
+                            <td class="text-end">@account.PersonaCount</td>
+                            <td>
+                                @if (account.IsSystemAdmin)
+                                {
+                                    <span class="badge text-bg-dark user-admin">Admin</span>
+                                }
+                            </td>
+                            <td>
+                                @if (account.IsDisabled)
+                                {
+                                    <span class="badge text-bg-danger user-disabled">Disabled</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <Pager Page="accounts.Page" PageSize="accounts.PageSize" TotalCount="accounts.TotalCount" IsBusy="_isBusy" OnPageChanged="LoadPageAsync" />
+}
+
+@code {
+    public const int PageSize = 25;
+
+    private ApiResult<PagedResult<AccountAdminSummaryDto>>? _result;
+    private string _search = string.Empty;
+    private string? _appliedSearch;
+    private int _page = 1;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private Task SearchAsync()
+    {
+        _appliedSearch = string.IsNullOrWhiteSpace(_search) ? null : _search.Trim();
+        _page = 1;
+        return LoadAsync();
+    }
+
+    private Task LoadPageAsync(int page)
+    {
+        _page = Math.Max(1, page);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isBusy = true;
+        try
+        {
+            _result = await Api.FindAdminAccountsAsync(_appliedSearch, _page, PageSize);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

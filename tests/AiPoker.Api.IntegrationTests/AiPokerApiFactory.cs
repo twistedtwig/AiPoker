@@ -37,6 +37,12 @@ public sealed class AiPokerApiFactory : WebApplicationFactory<Program>
         await loop.RunOnceAsync(CancellationToken.None);
     }
 
+    /// <summary>Runs every background job that is due (now, by the fake clock) until none are left.</summary>
+    public async Task<int> RunBackgroundJobsAsync()
+    {
+        return await Services.GetRequiredService<AiPoker.Application.Jobs.BackgroundJobRunner>().RunUntilIdleAsync("integration-tests", CancellationToken.None);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -49,6 +55,7 @@ public sealed class AiPokerApiFactory : WebApplicationFactory<Program>
             ["Auth:WebClientSecret"] = WebClientSecret,
             ["Auth:AdminEmails:0"] = AdminEmail,
             ["GameLoop:Enabled"] = "false",
+            ["Jobs:Enabled"] = "false",
         };
         foreach (var setting in settings)
         {

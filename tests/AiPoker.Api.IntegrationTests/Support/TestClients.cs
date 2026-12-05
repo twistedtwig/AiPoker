@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -7,15 +6,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Realtime;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AiPoker.Api.IntegrationTests.Support;
-
-public sealed record TestPlayer(string Email, string Name, string Password, string AccessToken, HttpClient Client);
 
 public static partial class TestClients
 {
@@ -55,6 +53,12 @@ public static partial class TestClients
     /// <summary>Does what the website does: authorize → login page → authorize again → exchange code with PKCE.</summary>
     public static async Task<string> SignInWithAuthorizationCodeAsync(AiPokerApiFactory factory, string email, string password)
     {
+        return await ReadAccessTokenAsync(await RequestAuthorizationCodeTokensAsync(factory, email, password, "openid profile aipoker_api"));
+    }
+
+    /// <summary>The token endpoint's response for a full authorization code sign-in with the given scopes.</summary>
+    public static async Task<HttpResponseMessage> RequestAuthorizationCodeTokensAsync(AiPokerApiFactory factory, string email, string password, string scope)
+    {
         using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
@@ -64,7 +68,7 @@ public static partial class TestClients
             ["client_id"] = "aipoker-web",
             ["response_type"] = "code",
             ["redirect_uri"] = redirectUri,
-            ["scope"] = "openid profile aipoker_api",
+            ["scope"] = scope,
             ["code_challenge"] = challenge,
             ["code_challenge_method"] = "S256",
             ["state"] = "test-state",
@@ -91,7 +95,7 @@ public static partial class TestClients
         var code = QueryHelpers.ParseQuery(codeResponse.Headers.Location!.Query)["code"].ToString();
         code.ShouldNotBeNullOrEmpty();
 
-        var tokenResponse = await browser.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        return await browser.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
@@ -100,7 +104,6 @@ public static partial class TestClients
             ["client_secret"] = AiPokerApiFactory.WebClientSecret,
             ["code_verifier"] = verifier,
         }));
-        return await ReadAccessTokenAsync(tokenResponse);
     }
 
     public static async Task<HttpResponseMessage> RequestClientCredentialsTokenAsync(AiPokerApiFactory factory, string clientId, string clientSecret)
@@ -154,46 +157,4 @@ public static partial class TestClients
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
     private static partial Regex AntiforgeryRegex();
-}
-
-public sealed class TableEventListener : IAsyncDisposable
-{
-    private readonly ConcurrentQueue<TableEventEnvelope> _events = new();
-
-    public TableEventListener(HubConnection connection)
-    {
-        Connection = connection;
-        connection.On<TableEventEnvelope>(GameHubContract.TableEvent, envelope => _events.Enqueue(envelope));
-    }
-
-    public HubConnection Connection { get; }
-
-    public IReadOnlyList<TableEventEnvelope> Events => _events.ToList();
-
-    public async Task SubscribeAsync(Guid tableId)
-    {
-        await Connection.InvokeAsync(GameHubContract.SubscribeToTable, tableId);
-    }
-
-    public async Task<TableEventEnvelope> WaitForAsync(string eventType, Func<TableEventEnvelope, bool>? predicate = null)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline)
-        {
-            var match = _events.FirstOrDefault(envelope => envelope.EventType == eventType && (predicate is null || predicate(envelope)));
-            if (match is not null)
-            {
-                return match;
-            }
-
-            await Task.Delay(50);
-        }
-
-        throw new TimeoutException($"No {eventType} arrived. Received: {string.Join(", ", _events.Select(envelope => envelope.EventType))}");
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await Connection.DisposeAsync();
-    }
 }

@@ -1,4 +1,4 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 
 namespace AiPoker.Web.Realtime;
 

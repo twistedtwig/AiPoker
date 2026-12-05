@@ -1,0 +1,10 @@
+<div class="alert alert-secondary admin-play-note small" role="note">
+    @Message
+</div>
+
+@code {
+    public const string DefaultMessage = "You are signed in as a system administrator. Administrators can look around but cannot play, take seats or manage personas. Use a normal account to play.";
+
+    [Parameter]
+    public string Message { get; set; } = DefaultMessage;
+}

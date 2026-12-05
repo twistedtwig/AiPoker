@@ -89,6 +89,25 @@ public class UserTokenServiceTests
     }
 
     [Test]
+    public async Task SignOutAsync_GivenStoredSession_RevokesItsRefreshTokenAndForgetsIt()
+    {
+        await _service.CaptureAsync(SessionKey, new TokenSet("access-1", "refresh-stored", _timeProvider.GetUtcNow().AddHours(1)), CancellationToken.None);
+
+        await _service.SignOutAsync(SessionKey, "refresh-cookie", CancellationToken.None);
+
+        _refreshClient.Verify(client => client.RevokeRefreshTokenAsync("refresh-stored", It.IsAny<CancellationToken>()), Times.Once);
+        (await _service.GetAccessTokenAsync(SessionKey, CancellationToken.None)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task SignOutAsync_GivenStoreLostTheSession_RevokesTheCookiesRefreshToken()
+    {
+        await _service.SignOutAsync(SessionKey, "refresh-cookie", CancellationToken.None);
+
+        _refreshClient.Verify(client => client.RevokeRefreshTokenAsync("refresh-cookie", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
     public async Task EndSessionAsync_GivenSession_ForgetsTokens()
     {
         await _service.CaptureAsync(SessionKey, new TokenSet("access-1", "refresh-1", _timeProvider.GetUtcNow().AddHours(1)), CancellationToken.None);

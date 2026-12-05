@@ -28,7 +28,8 @@ public sealed class PrincipalFactory
         var persona = await _dbContext.Personas.SingleOrDefaultAsync(
             existing => existing.AccountId == accountId && existing.Type == PersonaType.Human && existing.IsActive,
             cancellationToken);
-        if (user is null || persona is null || await _userManager.IsLockedOutAsync(user))
+        var isDisabled = await _dbContext.Accounts.AnyAsync(account => account.Id == accountId && account.IsDisabled, cancellationToken);
+        if (user is null || persona is null || isDisabled || await _userManager.IsLockedOutAsync(user))
         {
             return null;
         }
@@ -47,7 +48,12 @@ public sealed class PrincipalFactory
         var persona = await _dbContext.Personas.SingleOrDefaultAsync(
             existing => existing.Id == personaId && existing.Type == PersonaType.Ai && existing.IsActive,
             cancellationToken);
-        return persona is null ? null : Create(persona, scopes, [], null);
+        if (persona is null || await _dbContext.Accounts.AnyAsync(account => account.Id == persona.AccountId && account.IsDisabled, cancellationToken))
+        {
+            return null;
+        }
+
+        return Create(persona, scopes, [], null);
     }
 
     private static ClaimsPrincipal Create(Persona persona, IEnumerable<string> scopes, IEnumerable<string> roles, string? email)

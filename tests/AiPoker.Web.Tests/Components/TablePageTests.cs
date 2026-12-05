@@ -1,5 +1,5 @@
 using System.Net;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Api;
 using AiPoker.Web.Components.Pages;
@@ -185,6 +185,51 @@ public class TablePageTests : ComponentTestBase
         _api.Verify(api => api.BuyInAsync(TestTables.TableId, 150, It.IsAny<CancellationToken>()), Times.Once);
         page.FindAll("button.sit-in").Count.ShouldBe(1);
         page.FindAll("button.sit-out").ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Render_GivenSystemAdmin_HidesSeatAndActionControlsAndShowsNote()
+    {
+        SignInAs("Root", AiPoker.Web.Authentication.SystemRoles.SystemAdmin);
+        var hand = TestTables.Hand(1, TestTables.Options(1, new AvailableAction(PlayerActionType.Fold, 0, 0)), aliceCards: ["As", "Kd"]);
+        SetUpTable(TestTables.Detail([TestTables.TakenSeat(1, "Alice"), TestTables.FreeSeat(2)], mySeatNumber: 1, hand: hand));
+
+        var page = RenderPage();
+
+        page.WaitForAssertion(() => page.FindAll(".seat").Count.ShouldBe(6));
+        page.Find(".admin-play-note").TextContent.ShouldContain("cannot play");
+        page.FindAll(".take-seat").ShouldBeEmpty();
+        page.FindAll(".seat-controls").ShouldBeEmpty();
+        page.FindAll(".my-turn").ShouldBeEmpty();
+        page.FindAll(".watching").ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Render_GivenNormalUser_ShowsSitHereAndNoAdminNote()
+    {
+        SignInAs("Ann");
+        SetUpTable(TestTables.Detail(TestTables.SixSeatsWithTwoPlayers()));
+
+        var page = RenderPage();
+
+        page.WaitForAssertion(() => page.FindAll(".take-seat").Count.ShouldBe(4));
+        page.FindAll(".admin-play-note").ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Render_GivenRequirementsAndSeatLevels_ShowsThemWithProfileLinks()
+    {
+        var seat = TestTables.TakenSeat(1, "Alice") with { Level = 6 };
+        SetUpTable(TestTables.Detail([seat, TestTables.FreeSeat(2)]) with { Requirements = new TableRequirementsDto(3, null, null, "HumanOnly") });
+
+        var page = RenderPage();
+
+        page.WaitForAssertion(() => page.FindAll(".table-info .table-requirement").Select(part => part.TextContent.Trim('·', ' ', ' '))
+            .ShouldBe(["Level 3+", "Humans only"]));
+        var link = page.Find("[data-seat='1'] .persona-link");
+        link.GetAttribute("href").ShouldBe($"personas/{seat.PersonaId}");
+        link.GetAttribute("target").ShouldBe("_blank");
+        page.Find("[data-seat='1'] .seat-level").TextContent.ShouldBe("L6");
     }
 
     private void SetUpTable(TableDetailDto detail)

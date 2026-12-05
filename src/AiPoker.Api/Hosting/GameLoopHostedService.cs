@@ -1,5 +1,7 @@
 using AiPoker.Application.Common;
-using AiPoker.Application.Tables;
+using AiPoker.Application.Tables.ApplyTimeout;
+using AiPoker.Application.Tables.FindDueTableWork;
+using AiPoker.Application.Tables.StartNextHand;
 
 namespace AiPoker.Api.Hosting;
 

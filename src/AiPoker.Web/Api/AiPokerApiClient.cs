@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Admin;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Authentication;
 
@@ -13,7 +17,7 @@ namespace AiPoker.Web.Api;
 /// </summary>
 public sealed class AiPokerApiClient : IAiPokerApiClient
 {
-    private const string Prefix = "api/v1";
+    private const string Prefix = ApiPaths.Prefix;
 
     private readonly HttpClient _httpClient;
     private readonly IAccessTokenProvider _accessTokenProvider;
@@ -31,9 +35,19 @@ public sealed class AiPokerApiClient : IAiPokerApiClient
         return SendAsync<IReadOnlyList<GameTypeDto>>(HttpMethod.Get, $"{Prefix}/game-types", null, authenticate: false, cancellationToken);
     }
 
-    public Task<ApiResult<IReadOnlyList<RankingDto>>> FindRankingsAsync(CancellationToken cancellationToken = default)
+    public Task<ApiResult<RankingListDto>> FindRankingsAsync(RankingQuery query, CancellationToken cancellationToken = default)
     {
-        return SendAsync<IReadOnlyList<RankingDto>>(HttpMethod.Get, $"{Prefix}/rankings", null, authenticate: false, cancellationToken);
+        return SendAsync<RankingListDto>(HttpMethod.Get, ApiPaths.Rankings(query), null, authenticate: false, cancellationToken);
+    }
+
+    public Task<ApiResult<IReadOnlyList<AreaDto>>> FindAreasAsync(CancellationToken cancellationToken = default)
+    {
+        return SendAsync<IReadOnlyList<AreaDto>>(HttpMethod.Get, $"{Prefix}/areas", null, authenticate: false, cancellationToken);
+    }
+
+    public Task<ApiResult<PersonaProfileDto>> GetPersonaProfileAsync(Guid personaId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync<PersonaProfileDto>(HttpMethod.Get, $"{Prefix}/personas/{personaId}/profile", null, authenticate: true, cancellationToken);
     }
 
     public Task<ApiResult<IReadOnlyList<TableSummaryDto>>> FindOpenTablesAsync(Guid? gameTypeId = null, CancellationToken cancellationToken = default)
@@ -50,6 +64,11 @@ public sealed class AiPokerApiClient : IAiPokerApiClient
     public Task<ApiResult<AccountDto>> GetAccountAsync(CancellationToken cancellationToken = default)
     {
         return SendAsync<AccountDto>(HttpMethod.Get, $"{Prefix}/accounts/me", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult<CurrentActorDto>> GetCurrentActorAsync(CancellationToken cancellationToken = default)
+    {
+        return SendAsync<CurrentActorDto>(HttpMethod.Get, $"{Prefix}/accounts/me/actor", null, authenticate: true, cancellationToken);
     }
 
     public Task<ApiResult> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken = default)
@@ -115,6 +134,46 @@ public sealed class AiPokerApiClient : IAiPokerApiClient
     public Task<ApiResult> ActAsync(Guid tableId, PlayerActionType actionType, long amount, CancellationToken cancellationToken = default)
     {
         return SendAsync(HttpMethod.Post, $"{Prefix}/tables/{tableId}/actions", new PlayerActionRequest(actionType, amount), authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult<PagedResult<AccountAdminSummaryDto>>> FindAdminAccountsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        return SendAsync<PagedResult<AccountAdminSummaryDto>>(HttpMethod.Get, ApiPaths.AdminAccounts(search, page, pageSize), null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult<AccountAdminDetailDto>> GetAdminAccountAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync<AccountAdminDetailDto>(HttpMethod.Get, $"{Prefix}/admin/accounts/{accountId}", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult> DisableAccountAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, $"{Prefix}/admin/accounts/{accountId}/disable", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult> EnableAccountAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, $"{Prefix}/admin/accounts/{accountId}/enable", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult<BackgroundJobOverviewDto>> GetJobOverviewAsync(CancellationToken cancellationToken = default)
+    {
+        return SendAsync<BackgroundJobOverviewDto>(HttpMethod.Get, $"{Prefix}/admin/jobs/overview", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult<PagedResult<BackgroundJobDto>>> FindJobsAsync(string? status, string? jobType, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        return SendAsync<PagedResult<BackgroundJobDto>>(HttpMethod.Get, ApiPaths.AdminJobs(status, jobType, page, pageSize), null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult> RetryJobAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, $"{Prefix}/admin/jobs/{jobId}/retry", null, authenticate: true, cancellationToken);
+    }
+
+    public Task<ApiResult> CancelJobAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(HttpMethod.Post, $"{Prefix}/admin/jobs/{jobId}/cancel", null, authenticate: true, cancellationToken);
     }
 
     private async Task<ApiResult> SendAsync(HttpMethod method, string path, object? body, bool authenticate, CancellationToken cancellationToken)

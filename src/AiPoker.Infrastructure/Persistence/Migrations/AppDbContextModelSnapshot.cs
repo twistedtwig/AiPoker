@@ -33,17 +33,56 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<long>("CurrentCredits")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("DisabledUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<bool>("IsDisabled")
+                        .HasColumnType("bit");
+
                     b.Property<long>("TotalCreditsObtained")
                         .HasColumnType("bigint");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
                     b.ToTable("Accounts");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Area", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("EarnsXp")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Areas");
                 });
 
             modelBuilder.Entity("AiPoker.Domain.CreditTransaction", b =>
@@ -104,6 +143,9 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<string>("StateJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("StatisticsProcessedUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -175,29 +217,203 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("AmountWon")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("EarnsXp")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("GameTypeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("HandId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsRolledUp")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsWinner")
+                        .HasColumnType("bit");
+
                     b.Property<long>("NetCredits")
                         .HasColumnType("bigint");
 
+                    b.Property<double>("OpponentAverageLevel")
+                        .HasColumnType("float");
+
                     b.Property<Guid>("PersonaId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PersonaLevel")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayersAtEnd")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayersAtStart")
+                        .HasColumnType("int");
+
+                    b.Property<long>("PotTotal")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SeatNumber")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("TableId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PersonaId");
-
                     b.HasIndex("HandId", "PersonaId")
                         .IsUnique();
 
+                    b.HasIndex("PersonaId", "IsRolledUp");
+
+                    b.HasIndex("PersonaId", "GameTypeId", "AreaId", "CreatedUtc");
+
                     b.ToTable("HandResults");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Jobs.BackgroundJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BackoffSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("CompletedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeduplicationKey")
+                        .HasMaxLength(210)
+                        .HasColumnType("nvarchar(210)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset?>("LatestRunAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LockedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("LockedUntilUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("MaximumAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ParameterJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ParameterKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("RecurringJobId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RequestCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("RunAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("StartedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedUtc");
+
+                    b.HasIndex("DeduplicationKey")
+                        .IsUnique()
+                        .HasFilter("DeduplicationKey IS NOT NULL");
+
+                    b.HasIndex("Status", "CompletedUtc");
+
+                    b.HasIndex("Status", "RunAtUtc");
+
+                    b.ToTable("BackgroundJobs", "jobs");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Jobs.RecurringJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CronExpression")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("LastJobId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("LastRunUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("NextRunUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("RecurringJobs", "jobs");
                 });
 
             modelBuilder.Entity("AiPoker.Domain.Persona", b =>
@@ -208,11 +424,22 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("AllTimeXp")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<DateTimeOffset>("CreatedUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<decimal>("CurrentXp")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -224,6 +451,10 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
@@ -231,7 +462,105 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
+                    b.HasIndex("Level", "CurrentXp");
+
                     b.ToTable("Personas");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Progression.PersonaBadge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AwardedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("BadgeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId", "AwardedUtc");
+
+                    b.ToTable("PersonaBadges");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Progression.PersonaXpDaily", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId", "Day")
+                        .IsUnique();
+
+                    b.ToTable("PersonaXpDailies");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Progression.XpAward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset>("AwardedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("BaseAmount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Multiplier")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<double>("OpponentAverageLevel")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PersonaLevel")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId", "AwardedUtc");
+
+                    b.HasIndex("PersonaId", "Reason", "SourceId")
+                        .IsUnique();
+
+                    b.ToTable("XpAwards");
                 });
 
             modelBuilder.Entity("AiPoker.Domain.Seat", b =>
@@ -279,9 +608,137 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.ToTable("Seats");
                 });
 
+            modelBuilder.Entity("AiPoker.Domain.Statistics.PersonaGameStatistics", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GameTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HandsLost")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsPlayed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsWon")
+                        .HasColumnType("int");
+
+                    b.Property<long>("LargestPotWon")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("LastHandUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("SumAmountWon")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumNetCredits")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPlayersAtEnd")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPlayersAtStart")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPotSize")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameTypeId", "LargestPotWon");
+
+                    b.HasIndex("GameTypeId", "SumNetCredits");
+
+                    b.HasIndex("PersonaId", "GameTypeId", "AreaId")
+                        .IsUnique();
+
+                    b.ToTable("PersonaGameStatistics", "stats");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Statistics.PersonaPeriodStatistics", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GameTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HandsLost")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsPlayed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsWon")
+                        .HasColumnType("int");
+
+                    b.Property<long>("LargestPotWon")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PeriodType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("SumAmountWon")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumNetCredits")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPlayersAtEnd")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPlayersAtStart")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SumPotSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodType", "PeriodStart", "GameTypeId", "LargestPotWon");
+
+                    b.HasIndex("PeriodType", "PeriodStart", "GameTypeId", "SumNetCredits");
+
+                    b.HasIndex("PersonaId", "GameTypeId", "AreaId", "PeriodType", "PeriodStart")
+                        .IsUnique();
+
+                    b.ToTable("PersonaPeriodStatistics", "stats");
+                });
+
             modelBuilder.Entity("AiPoker.Domain.Table", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AllowedPersonaTypes")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("AreaId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("CreatedUtc")
@@ -305,7 +762,16 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<int?>("LastButtonSeatNumber")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MaximumLevel")
+                        .HasColumnType("int");
+
                     b.Property<int>("MaximumSeats")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("MinimumAccountCredits")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("MinimumLevel")
                         .HasColumnType("int");
 
                     b.Property<int>("MinimumPlayers")
@@ -328,6 +794,8 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -358,6 +826,304 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("TableObservers");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.TableSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("CashedOut")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("EndedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("HandsPlayed")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SeatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<double>("SumOfOpponentAverageLevels")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("TableId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("TotalBoughtIn")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId");
+
+                    b.HasIndex("TableId", "PersonaId", "EndedUtc");
+
+                    b.ToTable("TableSessions");
+                });
+
+            modelBuilder.Entity("AiPoker.Games.TexasHoldem.Statistics.TexasHoldemHandFact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActedFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedPreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActionsTaken")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BetOrRaisedFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedPreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CalledOnTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChasedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Checks")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CompletedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FacedRaiseFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaisePreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaiseRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaiseTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaisePreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Folds")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("GameTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("HandId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HandsDealt")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsWon")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsRolledUp")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("NetChips")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SawFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SawRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SawTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VoluntarilyEntered")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WentToShowdown")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WonWithoutBestHand")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WonWithoutShowdown")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HandId", "PersonaId")
+                        .IsUnique();
+
+                    b.HasIndex("PersonaId", "IsRolledUp");
+
+                    b.HasIndex("PersonaId", "GameTypeId", "AreaId", "Day");
+
+                    b.ToTable("TexasHoldemHandFacts", "stats");
+                });
+
+            modelBuilder.Entity("AiPoker.Games.TexasHoldem.Statistics.TexasHoldemPeriodStatistics", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActedFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedPreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActedTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActionsTaken")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BetOrRaisedFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedPreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BetOrRaisedTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CalledOnTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChasedRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Checks")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaiseFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaisePreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaiseRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FacedRaiseTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaisePreFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FoldedToRaiseTurn")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Folds")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("GameTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HandsDealt")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HandsWon")
+                        .HasColumnType("int");
+
+                    b.Property<long>("NetChips")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PeriodType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SawFlop")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SawRiver")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SawTurn")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("VoluntarilyEntered")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WentToShowdown")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WonWithoutBestHand")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WonWithoutShowdown")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId", "GameTypeId", "AreaId", "PeriodType", "PeriodStart")
+                        .IsUnique();
+
+                    b.ToTable("TexasHoldemPeriodStatistics", "stats");
                 });
 
             modelBuilder.Entity("AiPoker.Infrastructure.Identity.ApplicationUser", b =>
@@ -827,6 +1593,17 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Persona");
+                });
+
+            modelBuilder.Entity("AiPoker.Domain.Table", b =>
+                {
+                    b.HasOne("AiPoker.Domain.Area", "Area")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("AiPoker.Domain.TableObserver", b =>

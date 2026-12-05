@@ -10,6 +10,11 @@
 <h1>Open tables</h1>
 <p class="text-muted">Seat counts update live as players sit down and leave.</p>
 
+@if (_isSystemAdmin)
+{
+    <AdminPlayNote />
+}
+
 <ApiErrors Result="_result" ReturnUrl="/tables" />
 @if (_liveUpdatesFailed)
 {
@@ -29,18 +34,51 @@ else if (_tables.Count > 0)
     <div class="table-responsive">
         <table class="table table-hover align-middle tables-list">
             <thead>
-                <tr><th>Table</th><th>Game</th><th>Stakes</th><th>Buy-in</th><th class="text-center">Seats</th><th></th></tr>
+                <tr><th>Table</th><th>Area</th><th>Game</th><th>Stakes</th><th>Buy-in</th><th>Who can sit</th><th class="text-center">Seats</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var table in _tables)
                 {
+                    var requirements = TableRequirementText.FindParts(table.Requirements);
                     <tr class="table-row" data-table-id="@table.TableId">
                         <td class="fw-semibold">@table.Name</td>
+                        <td class="table-area">@table.AreaName</td>
                         <td>@table.GameTypeName</td>
                         <td>@table.GameInfo.SmallBlind/@table.GameInfo.BigBlind <span class="text-muted small">@table.GameInfo.BettingStructure</span></td>
                         <td>@table.GameInfo.MinimumBuyIn-@table.GameInfo.MaximumBuyIn</td>
+                        <td class="table-requirements small">
+                            @if (requirements.Count == 0)
+                            {
+                                <span class="text-muted">Anyone</span>
+                            }
+                            else
+                            {
+                                @foreach (var requirement in requirements)
+                                {
+                                    <span class="badge text-bg-light border me-1 table-requirement">@requirement</span>
+                                }
+                            }
+                            @if (!table.CanSit && !_isSystemAdmin && !string.IsNullOrWhiteSpace(table.CannotSitReason))
+                            {
+                                <div class="text-danger cannot-sit-reason">@table.CannotSitReason</div>
+                            }
+                        </td>
                         <td class="text-center seats-taken">@table.SeatsTaken / @table.MaximumSeats</td>
-                        <td class="text-end"><a class="btn btn-sm btn-primary" href="tables/@table.TableId">Join</a></td>
+                        <td class="text-end text-nowrap">
+                            @if (_isSystemAdmin)
+                            {
+                                <span class="text-muted small">Admins cannot join</span>
+                            }
+                            else if (table.CanSit)
+                            {
+                                <a class="btn btn-sm btn-primary join-table" href="tables/@table.TableId">Join</a>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-primary join-table" disabled title="@table.CannotSitReason">Join</button>
+                                <a class="btn btn-sm btn-outline-secondary watch-table ms-1" href="tables/@table.TableId">Watch</a>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -55,12 +93,21 @@ else if (_tables.Count > 0)
     private ApiResult<IReadOnlyList<TableSummaryDto>>? _result;
     private IReadOnlyList<TableSummaryDto> _tables = [];
     private bool _liveUpdatesFailed;
+    private bool _isSystemAdmin;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         if (!RendererInfo.IsInteractive)
         {
             return;
+        }
+
+        if (AuthenticationStateTask is not null)
+        {
+            _isSystemAdmin = (await AuthenticationStateTask).User.IsSystemAdmin();
         }
 
         HubClient.LobbyEventReceived += OnLobbyEventAsync;

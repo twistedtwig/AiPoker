@@ -33,6 +33,45 @@ public class TexasHoldemGameEngineTests
     }
 
     [Test]
+    public void SummariseHand_GivenFinishedHand_ReportsPotPlayersAndWinner()
+    {
+        var start = _engine.StartHand(new GameStartRequest(
+            Guid.NewGuid(),
+            1,
+            _engine.CreateDefaultSettingsJson(),
+            [new GameSeat(1, Guid.NewGuid(), 100, false), new GameSeat(2, Guid.NewGuid(), 100, false)],
+            null));
+        var step = _engine.ApplyAction(start.StateJson!, new PlayerAction(1, PlayerActionType.Fold));
+
+        var summary = _engine.SummariseHand(step.StateJson);
+
+        summary.PotTotal.ShouldBe(2);
+        summary.PlayersAtStart.ShouldBe(2);
+        summary.PlayersAtEnd.ShouldBe(1);
+        var folder = summary.Seats.Single(seat => seat.SeatNumber == 1);
+        folder.NetCredits.ShouldBe(-1);
+        folder.IsWinner.ShouldBeFalse();
+        folder.StillInAtEnd.ShouldBeFalse();
+        var winner = summary.Seats.Single(seat => seat.SeatNumber == 2);
+        winner.AmountWon.ShouldBe(2);
+        winner.NetCredits.ShouldBe(1);
+        winner.IsWinner.ShouldBeTrue();
+    }
+
+    [Test]
+    public void SummariseHand_GivenUnfinishedHand_Throws()
+    {
+        var start = _engine.StartHand(new GameStartRequest(
+            Guid.NewGuid(),
+            1,
+            _engine.CreateDefaultSettingsJson(),
+            [new GameSeat(1, Guid.NewGuid(), 100, false), new GameSeat(2, Guid.NewGuid(), 100, false)],
+            null));
+
+        Should.Throw<InvalidOperationException>(() => _engine.SummariseHand(start.StateJson!));
+    }
+
+    [Test]
     public void ApplyAction_GivenRejectedAction_ReturnsOriginalStateJson()
     {
         var start = _engine.StartHand(new GameStartRequest(

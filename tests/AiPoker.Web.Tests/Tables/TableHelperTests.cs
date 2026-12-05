@@ -1,4 +1,5 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Tables;
 using AiPoker.Web.Tests.Support;
@@ -110,7 +111,7 @@ public class TableHelperTests
     [Test]
     public void Apply_GivenSeatsTakenForKnownTable_UpdatesSeatCount()
     {
-        var table = new TableSummaryDto(TestTables.TableId, "Main", Guid.NewGuid(), "Hold'em", 6, 0, true, true, TestTables.FixedLimitInfo);
+        var table = new TableSummaryDto(TestTables.TableId, "Main", Guid.NewGuid(), "Hold'em", 6, 0, true, true, TestTables.FixedLimitInfo, Guid.NewGuid(), "Public", new TableRequirementsDto(null, null, null, "Any"), true, null);
 
         var update = LobbyTables.Apply([table], new LobbyEventEnvelope("SeatTaken", TestTables.TableId, 3, 6, true));
 
@@ -121,7 +122,7 @@ public class TableHelperTests
     [Test]
     public void Apply_GivenTableClosed_RemovesIt()
     {
-        var table = new TableSummaryDto(TestTables.TableId, "Main", Guid.NewGuid(), "Hold'em", 6, 2, true, true, TestTables.FixedLimitInfo);
+        var table = new TableSummaryDto(TestTables.TableId, "Main", Guid.NewGuid(), "Hold'em", 6, 2, true, true, TestTables.FixedLimitInfo, Guid.NewGuid(), "Public", new TableRequirementsDto(null, null, null, "Any"), true, null);
 
         var update = LobbyTables.Apply([table], new LobbyEventEnvelope("TableClosed", TestTables.TableId, 0, 6, false));
 

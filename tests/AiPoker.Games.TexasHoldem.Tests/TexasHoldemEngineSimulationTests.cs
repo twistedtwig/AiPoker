@@ -54,6 +54,14 @@ public class TexasHoldemEngineSimulationTests
             events.OfType<HandCompletedEvent>().Count().ShouldBe(1);
             state.Players.SelectMany(player => player.HoleCards).Concat(state.CommunityCards).Concat(state.BurnedCards)
                 .Distinct().Count().ShouldBe(state.DeckPosition);
+
+            var statistics = Statistics.TexasHoldemStatisticsCalculator.Calculate(state);
+            statistics.Values.Sum(counters => counters.NetChips).ShouldBe(0);
+            statistics.Values.Sum(counters => counters.HandsWon).ShouldBeGreaterThanOrEqualTo(1);
+            statistics.Values.ShouldAllBe(counters => counters.FoldedToRaisePreFlop <= counters.FacedRaisePreFlop
+                && counters.ChasedRiver <= counters.CalledOnTurn
+                && counters.SawRiver <= counters.SawTurn
+                && counters.SawTurn <= counters.SawFlop);
         }
     }
 }

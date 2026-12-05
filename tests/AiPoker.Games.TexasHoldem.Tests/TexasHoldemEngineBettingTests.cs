@@ -12,20 +12,20 @@ public class TexasHoldemEngineBettingTests
     {
         var (engine, state, _) = new HandBuilder().WithSeat(1).WithSeat(2).WithSeat(3).Start();
 
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 4, 4));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 4, 4));
         engine.Act(state, 1, PlayerActionType.Call);
         engine.Act(state, 2, PlayerActionType.Call);
         engine.Act(state, 3, PlayerActionType.Check);
 
         state.Street.ShouldBe(Street.Flop);
         state.SeatToActNumber.ShouldBe(2);
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Bet).ShouldBe(new AvailableAction(PlayerActionType.Bet, 2, 2));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Bet).ShouldBe(new AvailableAction(PlayerActionType.Bet, 2, 2));
         engine.Act(state, 2, PlayerActionType.Check);
         engine.Act(state, 3, PlayerActionType.Check);
         engine.Act(state, 1, PlayerActionType.Check);
 
         state.Street.ShouldBe(Street.Turn);
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Bet).ShouldBe(new AvailableAction(PlayerActionType.Bet, 4, 4));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Bet).ShouldBe(new AvailableAction(PlayerActionType.Bet, 4, 4));
     }
 
     [Test]
@@ -41,7 +41,7 @@ public class TexasHoldemEngineBettingTests
         var options = engine.GetActionOptions(state)!;
         options.SeatNumber.ShouldBe(1);
         options.Allows(PlayerActionType.Raise).ShouldBeFalse();
-        options.Find(PlayerActionType.Call)!.MinimumAmount.ShouldBe(4);
+        options.GetAction(PlayerActionType.Call)!.MinimumAmount.ShouldBe(4);
     }
 
     [Test]
@@ -129,13 +129,82 @@ public class TexasHoldemEngineBettingTests
 
     [TestCase(3)]
     [TestCase(6)]
-    public void ApplyAction_GivenFixedLimitRaiseOfWrongSize_Rejects(long amount)
+    public void ApplyAction_GivenFixedLimitRaiseWithAnyAmount_IgnoresTheAmountAndRaisesByOneBet(long amount)
     {
         var (engine, state, _) = new HandBuilder().WithSeat(1).WithSeat(2).WithSeat(3).Start();
 
         var result = engine.ApplyAction(state, new PlayerAction(1, PlayerActionType.Raise, amount));
 
-        result.Success.ShouldBeFalse();
+        result.Success.ShouldBeTrue(result.Error);
+        state.CurrentBet.ShouldBe(4);
+    }
+
+    [Test]
+    public void ApplyAction_GivenNoLimitRaiseOutsideRange_Rejects()
+    {
+        var (engine, state, _) = new HandBuilder()
+            .WithSettings(TexasHoldemSettings.DefaultNoLimit)
+            .WithSeat(1).WithSeat(2)
+            .Start();
+
+        engine.ApplyAction(state, new PlayerAction(1, PlayerActionType.Raise, 3)).Success.ShouldBeFalse();
+    }
+
+    [Test]
+    public void ApplyAction_GivenFixedLimitAllInBetUnderHalfABet_LetsTheNextPlayerCompleteTheBet()
+    {
+        var (engine, state, _) = new HandBuilder().WithSeat(1).WithSeat(2).WithSeat(3, stack: 3).Start();
+        PlayToTurn(engine, state);
+        engine.Act(state, 2, PlayerActionType.Check);
+        engine.Act(state, 3, PlayerActionType.Bet);
+        state.GetPlayer(3).IsAllIn.ShouldBeTrue();
+        state.CurrentBet.ShouldBe(1);
+
+        var options = engine.GetActionOptions(state)!;
+
+        options.SeatNumber.ShouldBe(1);
+        options.GetAction(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 4, 4));
+        engine.Act(state, 1, PlayerActionType.Raise);
+        state.CurrentBet.ShouldBe(4);
+        state.BetsThisStreet.ShouldBe(1);
+    }
+
+    [Test]
+    public void ApplyAction_GivenNoLimitShortAllInsAddingUpToFullRaise_ReopensBettingForTheFirstBettor()
+    {
+        var (engine, state, _) = new HandBuilder()
+            .WithSettings(TexasHoldemSettings.DefaultNoLimit)
+            .WithSeat(1, stack: 1000).WithSeat(2, stack: 152).WithSeat(3, stack: 212).WithSeat(4, stack: 1000).WithSeat(5, stack: 1000)
+            .Start();
+        engine.Act(state, 4, PlayerActionType.Raise, 100);
+        engine.Act(state, 5, PlayerActionType.Call);
+        engine.Act(state, 1, PlayerActionType.Fold);
+        engine.Act(state, 2, PlayerActionType.Raise, 152);
+        engine.Act(state, 3, PlayerActionType.Raise, 212);
+        state.GetPlayer(2).IsAllIn.ShouldBeTrue();
+        state.GetPlayer(3).IsAllIn.ShouldBeTrue();
+
+        var options = engine.GetActionOptions(state)!;
+
+        options.SeatNumber.ShouldBe(4);
+        options.Allows(PlayerActionType.Raise).ShouldBeTrue("seat 4 now faces 112 more, at least a full raise of 98");
+    }
+
+    [Test]
+    public void ApplyAction_GivenNoLimitSingleShortAllIn_DoesNotReopenBetting()
+    {
+        var (engine, state, _) = new HandBuilder()
+            .WithSettings(TexasHoldemSettings.DefaultNoLimit)
+            .WithSeat(1, stack: 1000).WithSeat(2, stack: 1000).WithSeat(3, stack: 152)
+            .Start();
+        engine.Act(state, 1, PlayerActionType.Raise, 100);
+        engine.Act(state, 2, PlayerActionType.Call);
+        engine.Act(state, 3, PlayerActionType.Raise, 152);
+
+        var options = engine.GetActionOptions(state)!;
+
+        options.SeatNumber.ShouldBe(1);
+        options.Allows(PlayerActionType.Raise).ShouldBeFalse("52 more is less than a full raise of 98");
     }
 
     [Test]
@@ -145,7 +214,7 @@ public class TexasHoldemEngineBettingTests
         PlayToTurn(engine, state);
 
         engine.Act(state, 2, PlayerActionType.Bet);
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 5, 5));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 5, 5));
         engine.Act(state, 3, PlayerActionType.Raise, 5);
         state.GetPlayer(3).IsAllIn.ShouldBeTrue();
         engine.Act(state, 1, PlayerActionType.Call);
@@ -153,7 +222,7 @@ public class TexasHoldemEngineBettingTests
         var options = engine.GetActionOptions(state)!;
         options.SeatNumber.ShouldBe(2);
         options.Allows(PlayerActionType.Raise).ShouldBeFalse();
-        options.Find(PlayerActionType.Call)!.MinimumAmount.ShouldBe(1);
+        options.GetAction(PlayerActionType.Call)!.MinimumAmount.ShouldBe(1);
     }
 
     [Test]
@@ -166,7 +235,7 @@ public class TexasHoldemEngineBettingTests
         engine.Act(state, 3, PlayerActionType.Raise, 5);
         engine.Act(state, 1, PlayerActionType.Raise);
 
-        state.CurrentBet.ShouldBe(9);
+        state.CurrentBet.ShouldBe(8, "the raise completes to one bet above the last full bet of 4");
         engine.GetActionOptions(state)!.Allows(PlayerActionType.Raise).ShouldBeTrue();
     }
 
@@ -226,10 +295,10 @@ public class TexasHoldemEngineBettingTests
             .WithSeat(1).WithSeat(2)
             .Start();
 
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 4, 100));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 4, 100));
         engine.Act(state, 1, PlayerActionType.Raise, 10);
 
-        engine.GetActionOptions(state)!.Find(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 18, 100));
+        engine.GetActionOptions(state)!.GetAction(PlayerActionType.Raise).ShouldBe(new AvailableAction(PlayerActionType.Raise, 18, 100));
     }
 
     private static void PlayToTurn(TexasHoldemEngine engine, State.TexasHoldemHandState state)

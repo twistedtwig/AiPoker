@@ -27,7 +27,8 @@ public static class AuthenticationEndpoints
                 var sessionKey = context.User.FindFirst(WebClaimTypes.TokenSession)?.Value;
                 if (sessionKey is not null)
                 {
-                    await tokenService.EndSessionAsync(sessionKey, context.RequestAborted);
+                    var cookieRefreshToken = await context.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, "refresh_token");
+                    await tokenService.SignOutAsync(sessionKey, cookieRefreshToken, context.RequestAborted);
                 }
 
                 return TypedResults.SignOut(

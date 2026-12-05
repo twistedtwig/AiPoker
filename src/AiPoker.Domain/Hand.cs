@@ -1,12 +1,5 @@
 namespace AiPoker.Domain;
 
-public enum HandStatus
-{
-    InProgress = 0,
-    Complete = 1,
-    Cancelled = 2,
-}
-
 public class Hand
 {
     public Guid Id { get; set; }
@@ -29,4 +22,7 @@ public class Hand
     public DateTimeOffset? CompletedUtc { get; set; }
 
     public int ActionCount { get; set; }
+
+    /// <summary>Set once the hand's statistics and XP have been processed, so the job is safe to run twice.</summary>
+    public DateTimeOffset? StatisticsProcessedUtc { get; set; }
 }

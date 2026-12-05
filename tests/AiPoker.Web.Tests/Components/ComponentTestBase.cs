@@ -27,6 +27,19 @@ public abstract class ComponentTestBase
         Context.Dispose();
     }
 
+    /// <summary>Signs a test user in (call before rendering). Pass <c>SystemAdmin</c> as a role for an administrator.</summary>
+    protected void SignInAs(string name, params string[] roles)
+    {
+        var authorization = Context.AddAuthorization();
+        authorization.SetAuthorized(name);
+        authorization.SetRoles(roles);
+    }
+
+    protected void SignOut()
+    {
+        Context.AddAuthorization().SetNotAuthorized();
+    }
+
     /// <summary>Renders as an interactive server component. Register services before the first render.</summary>
     protected IRenderedComponent<TComponent> Render<TComponent>(Action<ComponentParameterCollectionBuilder<TComponent>>? parameterBuilder = null)
         where TComponent : IComponent

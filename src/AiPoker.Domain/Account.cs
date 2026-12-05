@@ -15,6 +15,17 @@ public class Account
 
     public DateTimeOffset CreatedUtc { get; set; }
 
+    /// <summary>A disabled account cannot sign in, get tokens or play.</summary>
+    public bool IsDisabled { get; set; }
+
+    public DateTimeOffset? DisabledUtc { get; set; }
+
+    /// <summary>
+    /// Concurrency token, renewed on every save. The account's personas can play at several tables at once and each
+    /// table has its own lock, so two buy-ins or cash-outs could otherwise both start from the same balance.
+    /// </summary>
+    public Guid Version { get; set; }
+
     public List<Persona> Personas { get; set; } = [];
 
     public CreditTransaction GrantCredits(Guid transactionId, long amount, CreditTransactionType type, DateTimeOffset now)

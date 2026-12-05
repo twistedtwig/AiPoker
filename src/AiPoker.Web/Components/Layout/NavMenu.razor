@@ -9,7 +9,11 @@
             <li class="nav-item"><NavLink class="nav-link" href="game-types">Game types</NavLink></li>
             <li class="nav-item"><NavLink class="nav-link" href="tables">Tables</NavLink></li>
             <li class="nav-item"><NavLink class="nav-link" href="rankings">Rankings</NavLink></li>
+            <li class="nav-item"><NavLink class="nav-link" href="faq">FAQ</NavLink></li>
             <li class="nav-item"><NavLink class="nav-link" href="about">About</NavLink></li>
+            <AuthorizeView Roles="@SystemRoles.SystemAdmin">
+                <li class="nav-item"><NavLink class="nav-link admin-link" href="admin">Admin</NavLink></li>
+            </AuthorizeView>
         </ul>
         <ul class="navbar-nav flex-wrap align-items-center">
             <AuthorizeView>

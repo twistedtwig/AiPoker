@@ -10,4 +10,17 @@
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <WarningsAsErrors>$(WarningsAsErrors);IDE0011;nullable</WarningsAsErrors>
   </PropertyGroup>
+
+  <!--
+    Builds run by Claude Code (which sets CLAUDECODE=1) go to artifacts/claude instead of each project's bin/obj.
+    Claude builds on Linux in the dev container; sharing obj/project.assets.json with Visual Studio on Windows
+    leaves the other side's NuGet paths behind and breaks Clean/Rebuild. Visual Studio never sets CLAUDECODE,
+    so its builds are unchanged.
+  -->
+  <PropertyGroup Condition="'$(CLAUDECODE)' == '1'">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts/claude</ArtifactsPath>
+    <!-- Keep Visual Studio's bin/obj (e.g. its generated AssemblyInfo) out of the compile. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>
