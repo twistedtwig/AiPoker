@@ -10,7 +10,9 @@
     // Cached NuGet packages
     "source=${localEnv:USERPROFILE}/.nuget/packages,target=/root/.nuget/packages,type=bind,consistency=cached",
     // AWS config
-    "source=${localEnv:USERPROFILE}/.aws,target=/root/.aws,type=bind,consistency=cached"
+    "source=${localEnv:USERPROFILE}/.aws,target=/root/.aws,type=bind,consistency=cached",
+    // GitHub CLI login, kept in a named volume so it survives container rebuilds
+    "source=aipoker-gh-config,target=/root/.config/gh,type=volume"
   ],
 
   "customizations": {
