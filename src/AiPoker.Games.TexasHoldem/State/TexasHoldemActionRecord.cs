@@ -1,17 +1,5 @@
 namespace AiPoker.Games.TexasHoldem.State;
 
-public enum TexasHoldemActionKind
-{
-    SmallBlind = 0,
-    BigBlind = 1,
-    EntryBlind = 2,
-    Fold = 3,
-    Check = 4,
-    Call = 5,
-    Bet = 6,
-    Raise = 7,
-}
-
 /// <summary>
 /// One entry in a hand's history, with the situation the player faced when they acted. Statistics are calculated from
 /// this history after the hand, so nothing has to be worked out while the hand is being played.

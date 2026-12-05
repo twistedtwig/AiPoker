@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using AiPoker.Api.IntegrationTests.Support;
 using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
 using HoH.Architecture.CQRS.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -167,6 +168,30 @@ public class AccountsApiTests
     }
 
     [Test]
+    public async Task RefreshToken_GivenRedeemedTwice_StillWorksUntilRevoked()
+    {
+        var player = await TestClients.RegisterAndSignInAsync(_factory);
+        var signIn = await TestClients.RequestAuthorizationCodeTokensAsync(_factory, player.Email, player.Password, "openid profile offline_access aipoker_api");
+        signIn.StatusCode.ShouldBe(HttpStatusCode.OK, await signIn.Content.ReadAsStringAsync());
+        var refreshToken = (await signIn.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("refresh_token").GetString()!;
+        using var client = _factory.CreateClient();
+
+        (await RefreshAsync(client, refreshToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        (await RefreshAsync(client, refreshToken)).StatusCode.ShouldBe(HttpStatusCode.OK, "refresh tokens are not rotated, so the website can fall back to the one in its cookie");
+
+        var revoke = await client.PostAsync("/connect/revoke", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["token"] = refreshToken,
+            ["token_type_hint"] = "refresh_token",
+            ["client_id"] = "aipoker-web",
+            ["client_secret"] = AiPokerApiFactory.WebClientSecret,
+        }));
+        revoke.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RefreshAsync(client, refreshToken)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task ChangePassword_GivenAiPersonaToken_ReturnsForbidden()
     {
         var owner = await TestClients.RegisterAndSignInAsync(_factory);
@@ -190,6 +215,17 @@ public class AccountsApiTests
         registration.ItemJson.ShouldNotContain(password);
         registration.ItemJson.ShouldContain(SensitiveDataJsonSerializer.RedactedValue);
         registration.ActorType.ShouldBe("Anonymous");
+    }
+
+    private static async Task<HttpResponseMessage> RefreshAsync(HttpClient client, string refreshToken)
+    {
+        return await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = refreshToken,
+            ["client_id"] = "aipoker-web",
+            ["client_secret"] = AiPokerApiFactory.WebClientSecret,
+        }));
     }
 
     private async Task RestartInitialiserAsync()

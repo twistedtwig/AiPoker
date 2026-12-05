@@ -1,4 +1,4 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Admin;
 using AiPoker.Web.Api;
 using AiPoker.Web.Components.Pages.Admin;
 using Microsoft.Extensions.DependencyInjection;

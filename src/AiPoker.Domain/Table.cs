@@ -18,6 +18,9 @@ public class Table
 
     public Guid AreaId { get; set; } = Area.PublicAreaId;
 
+    /// <summary>Loaded with the table by <c>TableWorkflow.GetTableAsync</c>; null when not loaded.</summary>
+    public Area? Area { get; set; }
+
     /// <summary>Lowest persona level allowed to sit, or null for no limit.</summary>
     public int? MinimumLevel { get; set; }
 

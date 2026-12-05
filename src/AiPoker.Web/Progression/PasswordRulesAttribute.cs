@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AiPoker.Contracts.Accounts;
 
 namespace AiPoker.Web.Progression;
 

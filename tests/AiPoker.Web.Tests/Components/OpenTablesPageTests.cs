@@ -1,4 +1,5 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
+using AiPoker.Contracts.Tables;
 using AiPoker.Web.Api;
 using AiPoker.Web.Authentication;
 using AiPoker.Web.Components.Pages;

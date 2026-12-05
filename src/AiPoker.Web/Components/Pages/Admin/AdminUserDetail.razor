@@ -215,26 +215,43 @@ else if (_account is { } account)
 
     private async Task LoadAsync()
     {
-        _loadResult = await Api.GetAdminAccountAsync(AccountId);
-        _account = _loadResult.Value ?? _account;
+        var accountId = AccountId;
+        if (_account?.AccountId != accountId)
+        {
+            _account = null;
+            _commandResult = null;
+            _isConfirming = false;
+        }
+
+        _loadResult = await Api.GetAdminAccountAsync(accountId);
+        if (_loadResult.Value is { } loaded && loaded.AccountId == AccountId)
+        {
+            _account = loaded;
+        }
     }
 
     private Task DisableAsync()
     {
-        return RunCommandAsync(() => Api.DisableAccountAsync(AccountId));
+        return RunCommandAsync(accountId => Api.DisableAccountAsync(accountId));
     }
 
     private Task EnableAsync()
     {
-        return RunCommandAsync(() => Api.EnableAccountAsync(AccountId));
+        return RunCommandAsync(accountId => Api.EnableAccountAsync(accountId));
     }
 
-    private async Task RunCommandAsync(Func<Task<ApiResult>> commandAsync)
+    /// <summary>Acts on the account being shown, never on a route parameter whose account has not loaded.</summary>
+    private async Task RunCommandAsync(Func<Guid, Task<ApiResult>> commandAsync)
     {
+        if (_account is not { } account || account.AccountId != AccountId)
+        {
+            return;
+        }
+
         _isBusy = true;
         try
         {
-            _commandResult = await commandAsync();
+            _commandResult = await commandAsync(account.AccountId);
             _isConfirming = false;
             if (_commandResult.IsSuccess)
             {

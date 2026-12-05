@@ -1,14 +1,5 @@
 namespace AiPoker.Domain;
 
-public enum AreaType
-{
-    Public = 0,
-    PrivateGroup = 1,
-    League = 2,
-    Tournament = 3,
-    Practice = 4,
-}
-
 /// <summary>
 /// Where tables live. Everything played, every statistic and every ranking belongs to an area, so private groups,
 /// leagues, tournaments and practice zones can be added later without reshaping the data. Only Public exists today.

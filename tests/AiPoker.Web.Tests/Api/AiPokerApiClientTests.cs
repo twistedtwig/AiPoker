@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Progression;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Api;
 using AiPoker.Web.Authentication;

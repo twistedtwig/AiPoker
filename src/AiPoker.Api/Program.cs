@@ -3,7 +3,7 @@ using AiPoker.Api.Auth;
 using AiPoker.Api.Hosting;
 using AiPoker.Api.Realtime;
 using AiPoker.Application;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Infrastructure;
 using AiPoker.Infrastructure.Identity;
 using AiPoker.Infrastructure.Persistence;
@@ -43,7 +43,7 @@ services.AddSingleton<DatabaseInitializer>();
 services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     {
         options.User.RequireUniqueEmail = true;
-        options.Password.RequiredLength = AiPoker.Application.Common.PasswordRules.MinimumLength;
+        options.Password.RequiredLength = AiPoker.Contracts.Accounts.PasswordRules.MinimumLength;
         options.Password.RequireUppercase = true;
         options.Password.RequireLowercase = true;
         options.Password.RequireDigit = true;
@@ -79,6 +79,11 @@ services.AddOpenIddict()
         options.RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles, Scopes.OfflineAccess, AiPokerClaims.ApiScope);
         options.UseReferenceAccessTokens().UseReferenceRefreshTokens();
         options.SetAccessTokenLifetime(TimeSpan.FromHours(1));
+
+        // Refresh tokens are not rotated. The website keeps the newest tokens in a cache but can only fall back to the
+        // ones saved in its sign-in cookie; with rotation, a lost cache would make it replay a redeemed token, which
+        // OpenIddict treats as theft. They are reference tokens, revoked on sign-out, account disable and admin revoke.
+        options.DisableRollingRefreshTokens();
 
         var certificateText = configuration["Auth:SigningCertificateBase64"];
         if (string.IsNullOrWhiteSpace(certificateText))

@@ -1,11 +1,5 @@
 namespace AiPoker.Domain.Progression;
 
-public enum XpAwardReason
-{
-    HandWon = 0,
-    SessionWon = 1,
-}
-
 /// <summary>The raw XP ledger. Everything else about XP (daily totals, current XP, level) is derived from these rows.</summary>
 public class XpAward
 {

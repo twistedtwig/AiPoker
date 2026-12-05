@@ -37,9 +37,11 @@ only server-side project it references is `AiPoker.Contracts` (DTOs, hub method 
   3. Inside the circuit the scoped `SessionAccessTokenProvider` reads the session key from the circuit's
      `AuthenticationStateProvider` and asks the singleton `UserTokenService` for a token.
   4. `UserTokenService` refreshes the access token (1 hour lifetime) with the refresh token two minutes before it
-     expires, one refresh per session at a time, and stores the new pair. The API rotates refresh tokens, which is
-     why the newest pair lives in the store and not in the (read-only from a circuit) cookie.
-  5. If a refresh is refused the session is marked as needing a new sign-in; API calls then return a 401 result
+     expires, one refresh per session at a time, and stores the new access token. The newest tokens live in the store
+     because the cookie is read-only from a circuit. The API does not rotate refresh tokens, so if the store loses a
+     session (restart, eviction) the refresh token saved in the cookie still works.
+  5. Signing out revokes the refresh token at the API (`/connect/revoke`) before forgetting the session.
+  6. If a refresh is refused the session is marked as needing a new sign-in; API calls then return a 401 result
      that the UI shows with a "Sign in again" link, and the next HTTP request drops the cookie.
 * `AiPokerApiClient` adds the bearer token to each request itself (not through a `DelegatingHandler`, whose DI scope
   is not the circuit's), and `TableHubClient` passes the same provider as the SignalR `AccessTokenProvider`.

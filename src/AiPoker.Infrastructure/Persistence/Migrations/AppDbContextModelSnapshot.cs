@@ -47,6 +47,10 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
                     b.Property<long>("TotalCreditsObtained")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.ToTable("Accounts");
@@ -1593,11 +1597,13 @@ namespace AiPoker.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AiPoker.Domain.Table", b =>
                 {
-                    b.HasOne("AiPoker.Domain.Area", null)
+                    b.HasOne("AiPoker.Domain.Area", "Area")
                         .WithMany()
                         .HasForeignKey("AreaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("AiPoker.Domain.TableObserver", b =>

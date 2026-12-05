@@ -26,6 +26,9 @@ public sealed class HandPlayerState
     /// <summary>The full-raise level when this player last acted; they may raise again only once it has moved on.</summary>
     public long ActedAtFullRaiseLevel { get; set; }
 
+    /// <summary>The bet to match when this player last acted; in no-limit, short raises that add up to a full raise since then re-open betting.</summary>
+    public long ActedAtCurrentBet { get; set; }
+
     public bool HasShownCards { get; set; }
 
     public long Winnings { get; set; }

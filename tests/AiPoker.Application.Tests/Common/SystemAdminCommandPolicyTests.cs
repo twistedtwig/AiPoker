@@ -1,9 +1,15 @@
 using System.Reflection;
-using AiPoker.Application.Accounts;
-using AiPoker.Application.Admin;
+using AiPoker.Application.Accounts.ChangePassword;
+using AiPoker.Application.Accounts.RegisterAccount;
+using AiPoker.Application.Accounts.RevokeAccountTokens;
+using AiPoker.Application.Accounts.RevokePersonaTokens;
+using AiPoker.Application.Admin.DisableAccount;
+using AiPoker.Application.Admin.EnableAccount;
 using AiPoker.Application.Common;
-using AiPoker.Application.Jobs;
-using AiPoker.Application.Tables;
+using AiPoker.Application.Jobs.CancelBackgroundJob;
+using AiPoker.Application.Jobs.RetryBackgroundJob;
+using AiPoker.Application.Tables.JoinTable;
+using AiPoker.Application.Tables.TakeSeat;
 using AiPoker.Domain;
 using HoH.Architecture.CQRS.Command;
 
@@ -61,11 +67,11 @@ public class SystemAdminCommandPolicyTests
     }
 
     [Test]
-    public void FindActor_GivenCommandWithoutActor_ReturnsNull()
+    public void GetActor_GivenCommandWithoutActor_ReturnsNull()
     {
         var command = new RegisterAccountCommand(Guid.NewGuid(), "someone@example.com", "Someone", "Passw0rd");
 
-        SystemAdminCommandPolicy.FindActor(command).ShouldBeNull();
+        SystemAdminCommandPolicy.GetActor(command).ShouldBeNull();
         SystemAdminCommandPolicy.IsAllowed(command).ShouldBeTrue();
         typeof(RegisterAccountCommand).GetProperties(BindingFlags.Public | BindingFlags.Instance).ShouldNotContain(property => property.PropertyType == typeof(ActorContext));
     }

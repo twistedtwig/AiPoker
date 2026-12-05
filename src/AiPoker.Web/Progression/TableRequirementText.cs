@@ -1,5 +1,5 @@
 using System.Globalization;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Tables;
 
 namespace AiPoker.Web.Progression;
 

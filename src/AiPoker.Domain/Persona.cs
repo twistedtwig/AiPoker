@@ -1,11 +1,5 @@
 namespace AiPoker.Domain;
 
-public enum PersonaType
-{
-    Human = 0,
-    Ai = 1,
-}
-
 /// <summary>
 /// An identity that plays. Each account has exactly one human persona (used by the website) and any number of AI
 /// personas (used through the API). An account may only have one persona seated at a table.

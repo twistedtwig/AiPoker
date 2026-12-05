@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AiPoker.Contracts.Accounts;
 using AiPoker.Web.Progression;
 
 namespace AiPoker.Web.Tests.Progression;
@@ -18,6 +19,8 @@ public class PasswordRulesTests
     [TestCase("abcdefg1", "upper case letter")]
     [TestCase("ABCDEFG1", "lower case letter")]
     [TestCase("Abcdefgh", "digit")]
+    [TestCase("Éclair12", "upper case letter")]
+    [TestCase("ÉCLAIRé1", "lower case letter")]
     public void FindProblems_GivenPasswordBreakingOneRule_ReturnsThatProblem(string password, string expected)
     {
         PasswordRules.FindProblems(password).ShouldHaveSingleItem().ShouldContain(expected);

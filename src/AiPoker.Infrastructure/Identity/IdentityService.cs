@@ -37,7 +37,7 @@ public sealed class IdentityService : IIdentityService
         return await _userManager.FindByEmailAsync(email) is not null;
     }
 
-    public async Task<string?> FindEmailAsync(Guid accountId, CancellationToken cancellationToken)
+    public async Task<string?> GetEmailAsync(Guid accountId, CancellationToken cancellationToken)
     {
         var user = await _userManager.FindByIdAsync(accountId.ToString());
         return user?.Email;

@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Admin;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Authentication;
 

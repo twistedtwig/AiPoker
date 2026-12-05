@@ -1,10 +1,5 @@
 namespace AiPoker.Application.Progression;
 
-public sealed record LevelProgress(int Level, decimal XpIntoLevel, int XpForNextLevel)
-{
-    public decimal PercentToNextLevel => XpForNextLevel == 0 ? 0 : Math.Round(XpIntoLevel * 100 / XpForNextLevel, 1);
-}
-
 /// <summary>Levels start at 1: 100 XP reaches level 2, 300 level 3, 800 level 4, then every 500 XP is another level.</summary>
 public static class LevelCalculator
 {

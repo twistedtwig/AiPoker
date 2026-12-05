@@ -1,5 +1,5 @@
 using System.Net;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Progression;
 using AiPoker.Web.Api;
 using AiPoker.Web.Components.Pages;
 using AiPoker.Web.Tests.Support;

@@ -1,4 +1,4 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Admin;
 using AiPoker.Web.Api;
 using AiPoker.Web.Components.Pages.Admin;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,6 +84,23 @@ public class AdminUserDetailPageTests : ComponentTestBase
         page.Find(".confirm-enable").Click();
 
         _api.Verify(api => api.EnableAccountAsync(AccountId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public void SetAccountId_GivenNextAccountFailsToLoad_HidesThePreviousAccountAndItsActions()
+    {
+        var otherAccountId = Guid.NewGuid();
+        SetUpAccount(Detail(isDisabled: false));
+        _api.Setup(api => api.GetAdminAccountAsync(otherAccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<AccountAdminDetailDto>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, ApiResult.CreateValidation("Try again later.")));
+        var page = RenderPage();
+        page.WaitForAssertion(() => page.FindAll(".disable-account").Count.ShouldBe(1));
+
+        page.Render(parameters => parameters.Add(component => component.AccountId, otherAccountId));
+
+        page.WaitForAssertion(() => page.FindAll(".user-email").ShouldBeEmpty());
+        page.FindAll(".disable-account").ShouldBeEmpty();
+        _api.Verify(api => api.DisableAccountAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]

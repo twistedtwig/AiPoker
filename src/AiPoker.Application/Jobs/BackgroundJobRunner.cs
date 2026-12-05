@@ -46,7 +46,7 @@ public sealed class BackgroundJobRunner
             }
 
             var (success, error) = await ExecuteAsync(job, cancellationToken);
-            await CompleteAsync(job.Id, success, error, cancellationToken);
+            await CompleteAsync(job, workerId, success, error, cancellationToken);
             processed++;
         }
 
@@ -70,7 +70,7 @@ public sealed class BackgroundJobRunner
         return total;
     }
 
-    public static DateTimeOffset? FindNextOccurrence(string cronExpression, DateTimeOffset after)
+    public static DateTimeOffset? GetNextOccurrence(string cronExpression, DateTimeOffset after)
     {
         var next = CronExpression.Parse(cronExpression).GetNextOccurrence(after.UtcDateTime, TimeZoneInfo.Utc);
         return next is null ? null : new DateTimeOffset(next.Value, TimeSpan.Zero);
@@ -110,7 +110,7 @@ public sealed class BackgroundJobRunner
             }
 
             recurring.LastRunUtc = now;
-            recurring.NextRunUtc = FindNextOccurrence(recurring.CronExpression, now) ?? DateTimeOffset.MaxValue;
+            recurring.NextRunUtc = GetNextOccurrence(recurring.CronExpression, now) ?? DateTimeOffset.MaxValue;
             recurring.Version = Guid.NewGuid();
         }
 
@@ -198,12 +198,23 @@ public sealed class BackgroundJobRunner
         }
     }
 
-    private async Task CompleteAsync(Guid jobId, bool success, string? error, CancellationToken cancellationToken)
+    /// <summary>
+    /// Records the outcome, but only while this worker still owns the claim. If the lease ran out and another worker
+    /// re-claimed the job, that worker's run decides the outcome and this one is discarded.
+    /// </summary>
+    private async Task CompleteAsync(BackgroundJob claimed, string workerId, bool success, string? error, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
         var now = _timeProvider.GetUtcNow();
-        var job = await dbContext.BackgroundJobs.SingleAsync(existing => existing.Id == jobId, cancellationToken);
+        var job = await dbContext.BackgroundJobs.SingleOrDefaultAsync(existing => existing.Id == claimed.Id, cancellationToken);
+        if (job is null || job.Status != BackgroundJobStatus.Running || job.LockedBy != workerId || job.Version != claimed.Version)
+        {
+            _logger.LogWarning("Background job {JobId} ({JobType}) finished after its claim was lost; the result was discarded.", claimed.Id, claimed.JobType);
+            return;
+        }
+
+        error = Truncate(error);
         job.LockedBy = null;
         job.LockedUntilUtc = null;
         job.Version = Guid.NewGuid();
@@ -226,7 +237,21 @@ public sealed class BackgroundJobRunner
             job.Error = error;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("Background job {JobId} ({JobType}) was re-claimed while finishing; the result was discarded.", claimed.Id, claimed.JobType);
+        }
+    }
+
+    private static string? Truncate(string? error)
+    {
+        return error is null || error.Length <= BackgroundJob.MaximumErrorLength
+            ? error
+            : error[..(BackgroundJob.MaximumErrorLength - 1)] + "…";
     }
 
     private static string DescribeFailure(ICommandResult result)

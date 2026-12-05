@@ -62,6 +62,34 @@ public sealed class TokenRefreshClient : ITokenRefreshClient
         }
     }
 
+    public async Task<bool> RevokeRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        var httpClient = _httpClientFactory.CreateClient(HttpClientName);
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["token"] = refreshToken,
+            ["token_type_hint"] = "refresh_token",
+            ["client_id"] = _options.ClientId,
+            ["client_secret"] = _options.ClientSecret,
+        });
+
+        try
+        {
+            using var response = await httpClient.PostAsync("connect/revoke", content, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("The API refused to revoke the refresh token ({StatusCode}).", (int)response.StatusCode);
+            }
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException exception)
+        {
+            _logger.LogWarning(exception, "Revoking the refresh token failed.");
+            return false;
+        }
+    }
+
     private sealed record TokenResponse(
         [property: JsonPropertyName("access_token")] string? AccessToken,
         [property: JsonPropertyName("refresh_token")] string? RefreshToken,

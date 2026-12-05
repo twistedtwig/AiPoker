@@ -1,7 +1,14 @@
 using AiPoker.Application.Common;
 using AiPoker.Application.Jobs;
+using AiPoker.Application.Jobs.PurgeCompletedJobs;
 using AiPoker.Application.Progression;
+using AiPoker.Application.Progression.Badges;
 using AiPoker.Application.Statistics;
+using AiPoker.Application.Statistics.CalculateHandStatistics;
+using AiPoker.Application.Statistics.ProcessTableSession;
+using AiPoker.Application.Statistics.RebuildPersonaStatistics;
+using AiPoker.Application.Statistics.RecalculateCurrentXp;
+using AiPoker.Application.Statistics.RollUpPersonaStatistics;
 using AiPoker.Application.Tables;
 using AiPoker.Games.Abstractions;
 using HoH.Architecture.scaffolding.Extensions;

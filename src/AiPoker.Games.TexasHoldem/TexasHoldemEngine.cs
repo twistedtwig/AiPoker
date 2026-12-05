@@ -6,16 +6,6 @@ using AiPoker.Games.TexasHoldem.State;
 
 namespace AiPoker.Games.TexasHoldem;
 
-public sealed record TexasHoldemStartResult(bool Success, string? Error, TexasHoldemHandState? State, IReadOnlyList<GameEvent> Events);
-
-public sealed record TexasHoldemStepResult(bool Success, string? Error, IReadOnlyList<GameEvent> Events, PlayerAction? AppliedAction = null)
-{
-    public static TexasHoldemStepResult Failure(string error)
-    {
-        return new TexasHoldemStepResult(false, error, []);
-    }
-}
-
 /// <summary>
 /// Pure Texas Hold'em rules. Methods mutate the state passed in and return the events produced; on failure the state is
 /// left untouched. Uses a moving button: it always advances to the next player dealt into the hand.
@@ -184,7 +174,7 @@ public sealed class TexasHoldemEngine
 
         var player = state.GetPlayer(action.SeatNumber);
         var options = BuildActionOptions(state, player);
-        var option = options.Find(action.Type);
+        var option = options.GetAction(action.Type);
         if (option is null)
         {
             var allowed = string.Join(", ", options.Actions.Select(available => available.Type));
@@ -212,7 +202,8 @@ public sealed class TexasHoldemEngine
 
             case PlayerActionType.Bet:
             case PlayerActionType.Raise:
-                var raiseTo = action.Amount == 0 ? option.MinimumAmount : action.Amount;
+                // A fixed size (fixed limit, or an all-in that is the only option) ignores the amount sent.
+                var raiseTo = action.Amount == 0 || option.MinimumAmount == option.MaximumAmount ? option.MinimumAmount : action.Amount;
                 if (raiseTo < option.MinimumAmount || raiseTo > option.MaximumAmount)
                 {
                     return TexasHoldemStepResult.Failure(
@@ -240,6 +231,7 @@ public sealed class TexasHoldemEngine
 
         player.HasActedThisStreet = true;
         player.ActedAtFullRaiseLevel = state.FullRaiseLevel;
+        player.ActedAtCurrentBet = state.CurrentBet;
         state.ActionHistory.Add(new TexasHoldemActionRecord(
             state.Street,
             player.SeatNumber,
@@ -283,7 +275,9 @@ public sealed class TexasHoldemEngine
             actions.Add(new AvailableAction(PlayerActionType.Check, 0, 0));
         }
 
-        var canReopen = !player.HasActedThisStreet || player.ActedAtFullRaiseLevel < state.FullRaiseLevel;
+        var canReopen = !player.HasActedThisStreet
+            || player.ActedAtFullRaiseLevel < state.FullRaiseLevel
+            || FacesFullRaiseFromShortAllIns(state, player);
         var opponentCanRespond = state.Players.Any(other => other.SeatNumber != player.SeatNumber && other.CanAct);
         if (player.Stack > amountToCall && canReopen && opponentCanRespond)
         {
@@ -302,6 +296,21 @@ public sealed class TexasHoldemEngine
         return new ActionOptions(player.SeatNumber, actions);
     }
 
+    /// <summary>
+    /// No-limit: several short all-in raises re-open betting for a player who has already acted when, together, they
+    /// add up to at least a full raise over the bet that player last matched (TDA rule).
+    /// </summary>
+    private static bool FacesFullRaiseFromShortAllIns(TexasHoldemHandState state, HandPlayerState player)
+    {
+        if (state.Settings.BettingStructure != BettingStructureType.NoLimit)
+        {
+            return false;
+        }
+
+        var minimumRaise = Math.Max(state.LastFullRaiseSize, state.Settings.BigBlind);
+        return state.CurrentBet - player.ActedAtCurrentBet >= minimumRaise;
+    }
+
     private static BettingRoundContext CreateContext(TexasHoldemHandState state)
     {
         return new BettingRoundContext(
@@ -309,7 +318,8 @@ public sealed class TexasHoldemEngine
             state.CurrentBet,
             state.LastFullRaiseSize,
             state.BetsThisStreet,
-            state.Players.Count(player => !player.HasFolded));
+            state.Players.Count(player => !player.HasFolded),
+            state.FullRaiseLevel);
     }
 
     private static void AssignButtonAndBlinds(TexasHoldemHandState state, int? previousButtonSeatNumber)
@@ -424,7 +434,7 @@ public sealed class TexasHoldemEngine
                 return;
             }
 
-            var next = FindNextToAct(state, afterSeatNumber);
+            var next = GetNextToAct(state, afterSeatNumber);
             if (next is not null)
             {
                 state.SeatToActNumber = next.SeatNumber;
@@ -444,7 +454,7 @@ public sealed class TexasHoldemEngine
         }
     }
 
-    private static HandPlayerState? FindNextToAct(TexasHoldemHandState state, int afterSeatNumber)
+    private static HandPlayerState? GetNextToAct(TexasHoldemHandState state, int afterSeatNumber)
     {
         var playersWhoCanAct = state.Players.Count(player => player.CanAct);
         foreach (var player in state.FindPlayersClockwiseAfter(afterSeatNumber))
@@ -475,6 +485,7 @@ public sealed class TexasHoldemEngine
             player.StreetContribution = 0;
             player.HasActedThisStreet = false;
             player.ActedAtFullRaiseLevel = 0;
+            player.ActedAtCurrentBet = 0;
         }
 
         state.CurrentBet = 0;
@@ -576,7 +587,7 @@ public sealed class TexasHoldemEngine
         List<HandPlayerState> contenders,
         Dictionary<int, HandValue> handValues)
     {
-        var aggressor = state.LastAggressorSeatNumber is not null ? state.FindPlayer(state.LastAggressorSeatNumber.Value) : null;
+        var aggressor = state.LastAggressorSeatNumber is not null ? state.GetPlayerOrDefault(state.LastAggressorSeatNumber.Value) : null;
         var order = aggressor is not null && !aggressor.HasFolded
             ? [aggressor, .. state.FindPlayersClockwiseAfter(aggressor.SeatNumber).Where(player => player != aggressor)]
             : state.FindPlayersClockwiseAfter(state.ButtonSeatNumber).ToList();

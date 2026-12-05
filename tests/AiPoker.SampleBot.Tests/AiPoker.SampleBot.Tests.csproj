@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\samples\AiPoker.SampleBot\AiPoker.SampleBot.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
 </Project>

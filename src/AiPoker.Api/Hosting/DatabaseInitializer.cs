@@ -1,7 +1,9 @@
 using AiPoker.Application.Common;
 using AiPoker.Application.Jobs;
+using AiPoker.Application.Jobs.EnsureRecurringJob;
+using AiPoker.Application.Tables.EnsureArea;
+using AiPoker.Application.Tables.EnsureTable;
 using AiPoker.Domain;
-using AiPoker.Application.Tables;
 using AiPoker.Games.TexasHoldem;
 using AiPoker.Infrastructure.Identity;
 using AiPoker.Infrastructure.Persistence;

@@ -4,8 +4,9 @@ namespace AiPoker.Web.Authentication;
 
 /// <summary>
 /// Hands out a valid access token for a sign-in session, refreshing it with the refresh token shortly before it
-/// expires. The API rotates refresh tokens, so the newest pair is kept in <see cref="ITokenSessionStore"/> rather
-/// than in the (read-only from a circuit) authentication cookie.
+/// expires. The newest tokens are kept in <see cref="ITokenSessionStore"/> rather
+/// than in the (read-only from a circuit) authentication cookie. The API does not rotate refresh tokens, so if the
+/// store loses a session (a restart or eviction) the refresh token saved in the cookie still works.
 /// </summary>
 public sealed class UserTokenService
 {
@@ -76,6 +77,22 @@ public sealed class UserTokenService
         {
             refreshLock.Release();
         }
+    }
+
+    /// <summary>
+    /// Signing out: revokes the session's refresh token at the API so it is useless even if it leaked, then forgets
+    /// the session. Falls back to the cookie's refresh token when the store has lost the session.
+    /// </summary>
+    public async Task SignOutAsync(string sessionKey, string? cookieRefreshToken, CancellationToken cancellationToken)
+    {
+        var tokens = await _store.GetAsync(sessionKey, cancellationToken);
+        var refreshToken = tokens is { RequiresSignIn: false } ? tokens.RefreshToken ?? cookieRefreshToken : cookieRefreshToken;
+        if (refreshToken is not null)
+        {
+            await _refreshClient.RevokeRefreshTokenAsync(refreshToken, cancellationToken);
+        }
+
+        await EndSessionAsync(sessionKey, cancellationToken);
     }
 
     public async Task EndSessionAsync(string sessionKey, CancellationToken cancellationToken)

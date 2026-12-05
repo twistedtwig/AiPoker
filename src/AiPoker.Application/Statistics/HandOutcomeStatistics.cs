@@ -99,7 +99,10 @@ public sealed class HandOutcomeStatistics
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Recalculates the all-time totals from raw results and clears the period rows, ready for a fresh roll-up.</summary>
+    /// <summary>
+    /// Recalculates the all-time totals from raw results and clears the period rows, ready for a fresh roll-up. Only hands
+    /// whose statistics job has already run are counted; the job still waiting for any other hand adds it as usual.
+    /// </summary>
     public async Task ResetAsync(Guid personaId, CancellationToken cancellationToken)
     {
         await _dbContext.PersonaPeriodStatistics.Where(row => row.PersonaId == personaId).ExecuteDeleteAsync(cancellationToken);
@@ -108,13 +111,20 @@ public sealed class HandOutcomeStatistics
             .Where(result => result.PersonaId == personaId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(result => result.IsRolledUp, false), cancellationToken);
 
-        var results = await _dbContext.HandResults.AsNoTracking().Where(result => result.PersonaId == personaId).ToListAsync(cancellationToken);
+        var results = await ProcessedResults(_dbContext, personaId).AsNoTracking().ToListAsync(cancellationToken);
         foreach (var result in results)
         {
             await AddToAllTimeTotalsAsync(result, cancellationToken);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A persona's hand results whose hand has already been through <c>CalculateHandStatistics</c>.</summary>
+    public static IQueryable<HandResult> ProcessedResults(IAppDbContext dbContext, Guid personaId)
+    {
+        return dbContext.HandResults.Where(result => result.PersonaId == personaId
+            && dbContext.Hands.Any(hand => hand.Id == result.HandId && hand.StatisticsProcessedUtc != null));
     }
 
     private static bool IsFor(PersonaGameStatistics totals, HandResult result)

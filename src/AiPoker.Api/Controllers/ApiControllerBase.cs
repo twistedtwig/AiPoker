@@ -1,9 +1,9 @@
 using AiPoker.Application.Common;
 using AiPoker.Contracts;
 using HoH.Architecture.CQRS.Shared.Results;
+using Microsoft.AspNetCore.Mvc;
 using IResult = HoH.Architecture.CQRS.Shared.Results.IResult;
 using Results = AiPoker.Application.Common.Results;
-using Microsoft.AspNetCore.Mvc;
 
 namespace AiPoker.Api.Controllers;
 
@@ -13,7 +13,7 @@ public abstract class ApiControllerBase : ControllerBase
 {
     protected ActionResult FromFailure(IResult result)
     {
-        var failure = result.FindFailure();
+        var failure = result.GetFailure();
         var body = failure is null
             ? new ValidationResponse(false, new Dictionary<string, List<string>> { [Results.GeneralErrorKey] = ["The request failed."] })
             : new ValidationResponse(false, failure.Validation.Errors);

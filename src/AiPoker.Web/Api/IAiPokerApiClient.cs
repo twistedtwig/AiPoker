@@ -1,4 +1,7 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Admin;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 
 namespace AiPoker.Web.Api;

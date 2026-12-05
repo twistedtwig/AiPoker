@@ -21,11 +21,11 @@ public static class SystemAdminCommandPolicy
             return true;
         }
 
-        var actor = FindActor(command);
+        var actor = GetActor(command);
         return actor is null || !actor.IsSystemAdmin;
     }
 
-    public static ActorContext? FindActor(object command)
+    public static ActorContext? GetActor(object command)
     {
         var property = ActorProperties.GetOrAdd(
             command.GetType(),

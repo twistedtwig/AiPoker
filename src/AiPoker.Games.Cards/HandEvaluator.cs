@@ -53,7 +53,7 @@ public static class HandEvaluator
     {
         var ordered = cards.OrderByDescending(card => card.Rank).ToArray();
         var isFlush = ordered.All(card => card.Suit == ordered[0].Suit);
-        var straightHighRank = FindStraightHighRank(ordered);
+        var straightHighRank = GetStraightHighRank(ordered);
 
         if (isFlush && straightHighRank is not null)
         {
@@ -106,7 +106,7 @@ public static class HandEvaluator
         return new HandValue(HandCategory.HighCard, ordered.Select(card => card.Rank).ToArray(), ordered);
     }
 
-    private static Rank? FindStraightHighRank(Card[] orderedDescending)
+    private static Rank? GetStraightHighRank(Card[] orderedDescending)
     {
         var ranks = orderedDescending.Select(card => (int)card.Rank).Distinct().ToArray();
         if (ranks.Length != 5)

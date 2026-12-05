@@ -32,7 +32,7 @@
                     <div class="mb-3">
                         <label for="password" class="form-label">Password</label>
                         <InputText id="password" type="password" class="form-control" @bind-Value="_model.Password" autocomplete="new-password" />
-                        <div class="form-text password-hint">@PasswordRules.Hint</div>
+                        <div class="form-text password-hint">@PasswordRules.Description</div>
                         <ValidationMessage For="() => _model.Password" />
                     </div>
                     <div class="mb-3">

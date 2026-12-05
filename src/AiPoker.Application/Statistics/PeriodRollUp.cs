@@ -101,5 +101,3 @@ public sealed class PeriodRollUp<TRow> where TRow : class, IPeriodStatisticsRow
             && row.PeriodStart == periodStart;
     }
 }
-
-public sealed record StatisticsKey(Guid PersonaId, Guid GameTypeId, Guid AreaId);

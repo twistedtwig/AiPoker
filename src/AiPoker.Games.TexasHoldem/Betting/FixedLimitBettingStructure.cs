@@ -22,7 +22,9 @@ public sealed class FixedLimitBettingStructure : IBettingStructure
             return null;
         }
 
-        var raiseTo = context.CurrentBet + GetBetSize(context.Street);
+        // One bet above the last full bet or raise. After a short all-in (under half a bet) this completes the bet or
+        // raise to its full size rather than adding a whole bet on top of the short amount.
+        var raiseTo = context.FullRaiseLevel + GetBetSize(context.Street);
         return new RaiseRange(raiseTo, raiseTo);
     }
 

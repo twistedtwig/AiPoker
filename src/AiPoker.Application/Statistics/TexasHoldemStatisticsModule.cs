@@ -90,10 +90,7 @@ public sealed class TexasHoldemStatisticsModule : IGameStatisticsModule
         await _dbContext.TexasHoldemPeriodStatistics.Where(row => row.PersonaId == personaId).ExecuteDeleteAsync(cancellationToken);
         await _dbContext.TexasHoldemHandFacts.Where(fact => fact.PersonaId == personaId).ExecuteDeleteAsync(cancellationToken);
 
-        var results = await _dbContext.HandResults
-            .AsNoTracking()
-            .Where(result => result.PersonaId == personaId)
-            .ToListAsync(cancellationToken);
+        var results = await HandOutcomeStatistics.ProcessedResults(_dbContext, personaId).AsNoTracking().ToListAsync(cancellationToken);
         var handIds = results.Where(result => Handles(result.GameTypeId)).Select(result => result.HandId).Distinct().ToList();
         foreach (var batch in handIds.Chunk(200))
         {

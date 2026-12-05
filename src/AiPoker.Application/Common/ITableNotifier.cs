@@ -1,4 +1,4 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Games.Abstractions;
 
 namespace AiPoker.Application.Common;

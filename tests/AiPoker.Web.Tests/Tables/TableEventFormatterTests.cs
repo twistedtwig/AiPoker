@@ -1,5 +1,5 @@
 using System.Text.Json;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Web.Tables;
 using AiPoker.Web.Tests.Support;
 

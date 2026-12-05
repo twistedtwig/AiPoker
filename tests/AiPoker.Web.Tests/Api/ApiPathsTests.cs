@@ -1,4 +1,4 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Progression;
 using AiPoker.Web.Api;
 
 namespace AiPoker.Web.Tests.Api;

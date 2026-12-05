@@ -1,7 +1,12 @@
 using AiPoker.Api.Auth;
-using AiPoker.Application.Accounts;
+using AiPoker.Application.Accounts.ChangePassword;
+using AiPoker.Application.Accounts.CreateAiPersona;
+using AiPoker.Application.Accounts.DeactivateAiPersona;
+using AiPoker.Application.Accounts.GetAccount;
+using AiPoker.Application.Accounts.RegisterAccount;
+using AiPoker.Application.Accounts.RotateAiPersonaSecret;
 using AiPoker.Application.Common;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
 using HoH.Architecture.CQRS.Shared.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

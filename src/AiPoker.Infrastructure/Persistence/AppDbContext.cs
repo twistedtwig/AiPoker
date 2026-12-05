@@ -59,10 +59,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<RecurringJob> RecurringJobs => Set<RecurringJob>();
 
-    /// <summary>Renews persona concurrency tokens so concurrent XP updates conflict instead of overwriting each other.</summary>
+    /// <summary>
+    /// Renews persona and account concurrency tokens, so concurrent XP updates or credit movements conflict instead of
+    /// overwriting each other.
+    /// </summary>
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         foreach (var entry in ChangeTracker.Entries<Persona>().Where(entry => entry.State is EntityState.Modified or EntityState.Added))
+        {
+            entry.Entity.Version = Guid.NewGuid();
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Account>().Where(entry => entry.State is EntityState.Modified or EntityState.Added))
         {
             entry.Entity.Version = Guid.NewGuid();
         }
@@ -95,6 +103,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
             account.Property(existing => existing.Id).ValueGeneratedNever();
             account.Property(existing => existing.DisplayName).HasMaxLength(30).IsRequired();
             account.HasMany(existing => existing.Personas).WithOne().HasForeignKey(persona => persona.AccountId);
+            account.Property(existing => existing.Version).IsConcurrencyToken();
         });
 
         builder.Entity<Persona>(persona =>
@@ -123,7 +132,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
             table.HasIndex(existing => existing.Name).IsUnique();
             table.Property(existing => existing.Version).IsConcurrencyToken();
             table.Property(existing => existing.AllowedPersonaTypes).HasConversion<string>().HasMaxLength(20);
-            table.HasOne<Area>().WithMany().HasForeignKey(existing => existing.AreaId).OnDelete(DeleteBehavior.Restrict);
+            table.HasOne(existing => existing.Area).WithMany().HasForeignKey(existing => existing.AreaId).OnDelete(DeleteBehavior.Restrict);
             table.HasMany(existing => existing.Seats).WithOne().HasForeignKey(seat => seat.TableId);
         });
 
@@ -250,7 +259,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
             job.Property(existing => existing.ParameterKey).HasMaxLength(100).IsRequired();
             job.Property(existing => existing.DeduplicationKey).HasMaxLength(210);
             job.Property(existing => existing.LockedBy).HasMaxLength(200);
-            job.Property(existing => existing.Error).HasMaxLength(4000);
+            job.Property(existing => existing.Error).HasMaxLength(BackgroundJob.MaximumErrorLength);
             job.Property(existing => existing.Kind).HasConversion<string>().HasMaxLength(20);
             job.Property(existing => existing.Status).HasConversion<string>().HasMaxLength(20);
             job.Property(existing => existing.Version).IsConcurrencyToken();

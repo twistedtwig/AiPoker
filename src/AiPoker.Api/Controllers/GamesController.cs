@@ -1,8 +1,11 @@
 using AiPoker.Api.Auth;
 using AiPoker.Application.Common;
-using AiPoker.Application.Progression;
-using AiPoker.Application.Tables;
-using AiPoker.Contracts;
+using AiPoker.Application.Progression.FindRankings;
+using AiPoker.Application.Progression.GetPersonaProfile;
+using AiPoker.Application.Tables.FindAreas;
+using AiPoker.Application.Tables.FindGameTypes;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

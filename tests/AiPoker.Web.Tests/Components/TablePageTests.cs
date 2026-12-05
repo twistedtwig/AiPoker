@@ -1,5 +1,5 @@
 using System.Net;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Api;
 using AiPoker.Web.Components.Pages;

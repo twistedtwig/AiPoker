@@ -6,7 +6,7 @@ namespace AiPoker.Application.Tables;
 public static class TableRequirements
 {
     /// <summary>Why the persona cannot sit at the table, or null when they can.</summary>
-    public static string? FindReasonCannotSit(Table table, Persona persona, long accountCredits)
+    public static string? GetReasonCannotSit(Table table, Persona persona, long accountCredits)
     {
         if (table.AllowedPersonaTypes == AllowedPersonaTypes.HumanOnly && persona.Type != PersonaType.Human)
         {

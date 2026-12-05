@@ -1,4 +1,5 @@
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
+using AiPoker.Contracts.Tables;
 using AiPoker.Games.Abstractions;
 using AiPoker.Web.Tables;
 using AiPoker.Web.Tests.Support;

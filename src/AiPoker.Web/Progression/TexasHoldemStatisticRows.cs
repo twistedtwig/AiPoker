@@ -1,16 +1,4 @@
-using System.Globalization;
-using AiPoker.Contracts;
-
 namespace AiPoker.Web.Progression;
-
-/// <summary>One row of the Texas Hold'em statistics table on a persona profile.</summary>
-public sealed record TexasHoldemStatisticRow(string Label, Func<TexasHoldemStatisticsDto, decimal?> Select, bool IsPercent)
-{
-    public string Format(TexasHoldemStatisticsDto? statistics)
-    {
-        return statistics is null ? StatisticFormat.Missing : StatisticFormat.Format(Select(statistics), IsPercent);
-    }
-}
 
 public static class TexasHoldemStatisticRows
 {
@@ -34,31 +22,4 @@ public static class TexasHoldemStatisticRows
         new("Hands played per hand won", statistics => statistics.HandsPlayedPerHandWon, false),
         new("Flops seen per hand won", statistics => statistics.FlopsPlayedPerHandWon, false),
     ];
-}
-
-public static class StatisticFormat
-{
-    public const string Missing = "–";
-
-    public static string Format(decimal? value, bool isPercent)
-    {
-        if (value is not { } number)
-        {
-            return Missing;
-        }
-
-        return isPercent
-            ? number.ToString("0.#", CultureInfo.InvariantCulture) + "%"
-            : number.ToString("#,0.##", CultureInfo.InvariantCulture);
-    }
-
-    public static string FormatDate(DateTimeOffset value)
-    {
-        return value.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    }
-
-    public static string FormatDateTime(DateTimeOffset? value)
-    {
-        return value is { } moment ? moment.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : Missing;
-    }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using AiPoker.Contracts;
+using AiPoker.Contracts.Accounts;
 using AiPoker.Web.Api;
 using AiPoker.Web.Authentication;
 using AiPoker.Web.Components.Pages;

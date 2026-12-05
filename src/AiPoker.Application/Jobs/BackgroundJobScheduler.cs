@@ -37,7 +37,7 @@ public sealed class BackgroundJobScheduler : IBackgroundJobScheduler
 
     public async Task ScheduleDelayedAsync(string jobType, Guid? parameter, TimeSpan delay, CancellationToken cancellationToken)
     {
-        var existing = await FindWaitingAsync(jobType, parameter, cancellationToken);
+        var existing = await GetWaitingAsync(jobType, parameter, cancellationToken);
         if (existing is not null)
         {
             existing.RequestCount++;
@@ -54,7 +54,7 @@ public sealed class BackgroundJobScheduler : IBackgroundJobScheduler
     public async Task ScheduleDebouncedAsync(string jobType, Guid? parameter, TimeSpan backoff, TimeSpan? maximumDelay, CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
-        var existing = await FindWaitingAsync(jobType, parameter, cancellationToken);
+        var existing = await GetWaitingAsync(jobType, parameter, cancellationToken);
         if (existing is not null)
         {
             var pushedTo = now + backoff;
@@ -103,7 +103,7 @@ public sealed class BackgroundJobScheduler : IBackgroundJobScheduler
         };
     }
 
-    private async Task<BackgroundJob?> FindWaitingAsync(string jobType, Guid? parameter, CancellationToken cancellationToken)
+    private async Task<BackgroundJob?> GetWaitingAsync(string jobType, Guid? parameter, CancellationToken cancellationToken)
     {
         var key = ToDeduplicationKey(jobType, ToParameterKey(parameter));
         var local = _dbContext.BackgroundJobs.Local.FirstOrDefault(job => job.DeduplicationKey == key);

@@ -4,8 +4,12 @@ using System.Text.Json;
 using AiPoker.Api.Hosting;
 using AiPoker.Api.IntegrationTests.Support;
 using AiPoker.Application.Common;
-using AiPoker.Application.Tables;
-using AiPoker.Contracts;
+using AiPoker.Application.Statistics.RebuildPersonaStatistics;
+using AiPoker.Application.Tables.EnsureTable;
+using AiPoker.Contracts.Accounts;
+using AiPoker.Contracts.Admin;
+using AiPoker.Contracts.Progression;
+using AiPoker.Contracts.Tables;
 using AiPoker.Domain;
 using AiPoker.Domain.Jobs;
 using AiPoker.Domain.Progression;
@@ -77,6 +81,11 @@ public class ProgressionApiTests
         today.Items.First().PersonaId.ShouldBe(winnerPersonaId);
         var xp = await GetRankingsAsync(winner.Client, "metric=Xp");
         xp.Items.ShouldHaveSingleItem().Value.ShouldBe(3m);
+        (await GetRankingsAsync(winner.Client, "metric=Xp&period=Day")).Items.ShouldHaveSingleItem().Value.ShouldBe(3m);
+        (await GetRankingsAsync(winner.Client, $"metric=Xp&period=Day&gameTypeId={TexasHoldemGameTypes.FixedLimitId}")).Items.ShouldHaveSingleItem().Value.ShouldBe(3m);
+        (await GetRankingsAsync(winner.Client, $"metric=Xp&gameTypeId={TexasHoldemGameTypes.NoLimitId}")).Items.ShouldBeEmpty("no XP was earned at no-limit tables");
+        var tomorrow = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime).AddDays(1);
+        (await GetRankingsAsync(winner.Client, $"metric=Xp&period=Day&date={tomorrow:yyyy-MM-dd}")).Items.ShouldBeEmpty("no XP was earned that day");
         (await GetRankingsAsync(winner.Client, "metric=PercentHandsWon")).Items.ShouldBeEmpty("100 hands are needed by default");
         (await GetRankingsAsync(winner.Client, "metric=PercentHandsWon&minimumHands=3")).Items.First().Value.ShouldBe(100m);
         var rolledUp = await winner.Client.GetFromJsonAsync<PersonaProfileDto>($"/api/v1/personas/{winnerPersonaId}/profile", TestClients.JsonOptions);
@@ -119,6 +128,40 @@ public class ProgressionApiTests
         var persona = await dbContext.Personas.AsNoTracking().SingleAsync(existing => existing.Id == winnerPersonaId);
         persona.AllTimeXp.ShouldBe(hands + (expectGameWin ? 50m : 0m));
         (await dbContext.BackgroundJobs.CountAsync(job => job.Status == BackgroundJobStatus.Failed)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task RebuildPersonaStatistics_GivenHandStillWaitingForItsJob_CountsEveryHandOnce()
+    {
+        var winner = await TestClients.RegisterAndSignInAsync(_factory);
+        var loser = await TestClients.RegisterAndSignInAsync(_factory);
+        var playersBySeat = await SeatHeadsUpAsync(winner, loser);
+        for (var hand = 0; hand < 3; hand++)
+        {
+            await PlayHandWhereSeatOneNeverFoldsAsync(playersBySeat);
+        }
+
+        await _factory.RunBackgroundJobsAsync();
+        await PlayHandWhereSeatOneNeverFoldsAsync(playersBySeat);
+        var winnerPersonaId = (await GetAccountAsync(winner)).Personas.Single().PersonaId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<ICommandDispatcher>()
+                .ExecuteAsync(new RebuildPersonaStatisticsCommand(ActorContext.System, winnerPersonaId));
+            result.Success.ShouldBeTrue();
+        }
+
+        await _factory.RunBackgroundJobsAsync();
+
+        var profile = await winner.Client.GetFromJsonAsync<PersonaProfileDto>($"/api/v1/personas/{winnerPersonaId}/profile", TestClients.JsonOptions);
+        profile!.Games.ShouldHaveSingleItem().HandsPlayed.ShouldBe(4);
+
+        _factory.Clock.Advance(TimeSpan.FromMinutes(6));
+        await _factory.RunBackgroundJobsAsync();
+
+        var rolledUp = await winner.Client.GetFromJsonAsync<PersonaProfileDto>($"/api/v1/personas/{winnerPersonaId}/profile", TestClients.JsonOptions);
+        rolledUp!.TexasHoldem!.Single(statistics => statistics.Period == "AllTime").HandsDealt.ShouldBe(4);
+        rolledUp.TexasHoldem!.Single(statistics => statistics.Period == "Day").HandsDealt.ShouldBe(4);
     }
 
     [Test]

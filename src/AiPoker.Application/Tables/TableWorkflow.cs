@@ -1,6 +1,6 @@
 using AiPoker.Application.Common;
 using AiPoker.Application.Jobs;
-using AiPoker.Contracts;
+using AiPoker.Contracts.Realtime;
 using AiPoker.Domain;
 using AiPoker.Games.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -42,12 +42,23 @@ public sealed class TableWorkflow
         });
     }
 
-    public async Task<TableSession?> FindOpenSessionAsync(Guid tableId, Guid personaId, CancellationToken cancellationToken)
+    public async Task<TableSession?> GetOpenSessionAsync(Guid tableId, Guid personaId, CancellationToken cancellationToken)
     {
         return _dbContext.TableSessions.Local.FirstOrDefault(session => session.TableId == tableId && session.PersonaId == personaId && session.EndedUtc == null)
             ?? await _dbContext.TableSessions.FirstOrDefaultAsync(
                 session => session.TableId == tableId && session.PersonaId == personaId && session.EndedUtc == null,
                 cancellationToken);
+    }
+
+    /// <summary>
+    /// Every open session at the table in one query. They stay tracked, so later <see cref="GetOpenSessionAsync"/>
+    /// calls in the same command (e.g. cash-outs) find them without another round trip.
+    /// </summary>
+    public async Task<List<TableSession>> FindOpenSessionsAsync(Guid tableId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.TableSessions
+            .Where(session => session.TableId == tableId && session.EndedUtc == null)
+            .ToListAsync(cancellationToken);
     }
 
     public DateTimeOffset Now => _timeProvider.GetUtcNow();
@@ -57,15 +68,16 @@ public sealed class TableWorkflow
         return _registry.GetEngine(table.GameTypeId);
     }
 
-    public async Task<Table?> FindTableAsync(Guid tableId, CancellationToken cancellationToken)
+    public async Task<Table?> GetTableAsync(Guid tableId, CancellationToken cancellationToken)
     {
         return await _dbContext.Tables
+            .Include(table => table.Area)
             .Include(table => table.Seats)
             .ThenInclude(seat => seat.Persona)
             .SingleOrDefaultAsync(table => table.Id == tableId, cancellationToken);
     }
 
-    public async Task<Persona?> FindActivePersonaAsync(ActorContext actor, CancellationToken cancellationToken)
+    public async Task<Persona?> GetActivePersonaAsync(ActorContext actor, CancellationToken cancellationToken)
     {
         return await _dbContext.Personas
             .Where(persona => persona.Id == actor.PersonaId && persona.AccountId == actor.AccountId && persona.IsActive)
@@ -73,7 +85,7 @@ public sealed class TableWorkflow
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<Hand?> FindCurrentHandAsync(Table table, CancellationToken cancellationToken)
+    public async Task<Hand?> GetCurrentHandAsync(Table table, CancellationToken cancellationToken)
     {
         if (table.CurrentHandId is null)
         {
@@ -133,7 +145,7 @@ public sealed class TableWorkflow
 
         if (seat.PersonaId is not null)
         {
-            var session = await FindOpenSessionAsync(table.Id, seat.PersonaId.Value, cancellationToken);
+            var session = await GetOpenSessionAsync(table.Id, seat.PersonaId.Value, cancellationToken);
             if (session is not null)
             {
                 session.CashedOut = seat.Stack;
@@ -276,10 +288,11 @@ public sealed class TableWorkflow
         table.CurrentHandId = null;
 
         var summary = GetEngine(table).SummariseHand(hand.StateJson);
-        var earnsXp = await _dbContext.Areas
+        var earnsXp = table.Area?.EarnsXp ?? await _dbContext.Areas
             .Where(area => area.Id == table.AreaId)
             .Select(area => area.EarnsXp)
             .SingleOrDefaultAsync(cancellationToken);
+        var openSessions = await FindOpenSessionsAsync(table.Id, cancellationToken);
         var levelsBySeatNumber = summary.Seats.ToDictionary(
             handSeat => handSeat.SeatNumber,
             handSeat => table.Seats.Single(existing => existing.SeatNumber == handSeat.SeatNumber).Persona?.Level ?? 1);
@@ -310,7 +323,7 @@ public sealed class TableWorkflow
                 CreatedUtc = Now,
             });
 
-            var session = await FindOpenSessionAsync(table.Id, handSeat.PersonaId, cancellationToken);
+            var session = openSessions.FirstOrDefault(open => open.PersonaId == handSeat.PersonaId);
             if (session is not null)
             {
                 session.HandsPlayed++;

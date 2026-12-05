@@ -1,33 +1,12 @@
 namespace AiPoker.Domain.Jobs;
 
-public enum BackgroundJobKind
-{
-    /// <summary>Runs as soon as possible; every request creates a job.</summary>
-    Immediate = 0,
-
-    /// <summary>Runs after a delay; a second request while one is scheduled does nothing.</summary>
-    Delayed = 1,
-
-    /// <summary>Runs once requests stop for the backoff period; each request pushes the run time out, up to an optional cap.</summary>
-    Debounced = 2,
-
-    /// <summary>Created by a recurring (cron) schedule.</summary>
-    Recurring = 3,
-}
-
-public enum BackgroundJobStatus
-{
-    Scheduled = 0,
-    Running = 1,
-    Succeeded = 2,
-    Failed = 3,
-    Cancelled = 4,
-}
-
 public class BackgroundJob
 {
     /// <summary>Stored in <see cref="ParameterKey"/> for jobs without a parameter, so de-duplication still works.</summary>
     public const string NoParameterKey = "-";
+
+    /// <summary>Longest <see cref="Error"/> stored; longer messages are cut short.</summary>
+    public const int MaximumErrorLength = 4000;
 
     public Guid Id { get; set; }
 

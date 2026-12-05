@@ -7,7 +7,7 @@ public sealed record ActionOptions(int SeatNumber, IReadOnlyList<AvailableAction
         return Actions.Any(action => action.Type == type);
     }
 
-    public AvailableAction? Find(PlayerActionType type)
+    public AvailableAction? GetAction(PlayerActionType type)
     {
         return Actions.FirstOrDefault(action => action.Type == type);
     }

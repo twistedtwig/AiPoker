@@ -15,16 +15,19 @@ public class BackgroundJobRunnerTests
     private TestDatabase _database = null!;
     private RecordingJobHandler _handler = null!;
     private RecordingJobHandler _failingHandler = null!;
+    private CallbackJobHandler _callbackHandler = null!;
 
     [SetUp]
     public async Task SetUpAsync()
     {
         _handler = new RecordingJobHandler("Recording", succeed: true);
         _failingHandler = new RecordingJobHandler("Failing", succeed: false);
+        _callbackHandler = new CallbackJobHandler();
         _database = await TestDatabase.CreateAsync(services =>
         {
             services.AddSingleton<IBackgroundJobHandler>(_handler);
             services.AddSingleton<IBackgroundJobHandler>(_failingHandler);
+            services.AddSingleton<IBackgroundJobHandler>(_callbackHandler);
         });
     }
 
@@ -136,6 +139,41 @@ public class BackgroundJobRunnerTests
     }
 
     [Test]
+    public async Task RunDueJobsAsync_GivenClaimLostWhileRunning_DiscardsThisWorkersResult()
+    {
+        _callbackHandler.Run = async () =>
+        {
+            await using var dbContext = _database.CreateContext();
+            var claimed = await dbContext.BackgroundJobs.SingleAsync();
+            claimed.LockedBy = "other-worker";
+            claimed.Version = Guid.NewGuid();
+            await dbContext.SaveChangesAsync();
+            return Results.Failure(FailureKind.Conflict, "This worker's late result.");
+        };
+        await ScheduleAsync(scheduler => scheduler.EnqueueAsync(_callbackHandler.JobType, null, CancellationToken.None));
+
+        await RunAsync();
+
+        var job = await GetSingleJobAsync();
+        job.Status.ShouldBe(BackgroundJobStatus.Running);
+        job.LockedBy.ShouldBe("other-worker");
+        job.Error.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task RunDueJobsAsync_GivenVeryLongError_StoresItCutToTheColumnLength()
+    {
+        _callbackHandler.Run = () => Task.FromResult(Results.Failure(FailureKind.Conflict, new string('x', 5000)));
+        await ScheduleAsync(scheduler => scheduler.EnqueueAsync(_callbackHandler.JobType, null, CancellationToken.None));
+
+        await RunAsync();
+
+        var job = await GetSingleJobAsync();
+        job.Status.ShouldBe(BackgroundJobStatus.Scheduled);
+        job.Error!.Length.ShouldBe(BackgroundJob.MaximumErrorLength);
+    }
+
+    [Test]
     public async Task RunDueJobsAsync_GivenDueRecurringJob_CreatesOneJobAndMovesToTheNextOccurrence()
     {
         await using (var dbContext = _database.CreateContext())
@@ -186,9 +224,9 @@ public class BackgroundJobRunnerTests
     [TestCase("0 * * * *", "2026-06-15T12:30:00Z", "2026-06-15T13:00:00Z")]
     [TestCase("5 0 * * *", "2026-06-15T12:30:00Z", "2026-06-16T00:05:00Z")]
     [TestCase("30 3 * * *", "2026-06-15T03:30:00Z", "2026-06-16T03:30:00Z")]
-    public void FindNextOccurrence_GivenCronExpression_ReturnsNextUtcTime(string cron, string after, string expected)
+    public void GetNextOccurrence_GivenCronExpression_ReturnsNextUtcTime(string cron, string after, string expected)
     {
-        BackgroundJobRunner.FindNextOccurrence(cron, DateTimeOffset.Parse(after)).ShouldBe(DateTimeOffset.Parse(expected));
+        BackgroundJobRunner.GetNextOccurrence(cron, DateTimeOffset.Parse(after)).ShouldBe(DateTimeOffset.Parse(expected));
     }
 
     private async Task<int> RunAsync()
@@ -221,6 +259,18 @@ public class BackgroundJobRunnerTests
         {
             _parameters.Enqueue(parameter);
             return Task.FromResult(succeed ? Results.Success() : Results.Failure(FailureKind.Conflict, "Always fails."));
+        }
+    }
+
+    private sealed class CallbackJobHandler : IBackgroundJobHandler
+    {
+        public string JobType => "Callback";
+
+        public Func<Task<ICommandResult>> Run { get; set; } = () => Task.FromResult(Results.Success());
+
+        public Task<ICommandResult> RunAsync(Guid? parameter, CancellationToken cancellationToken)
+        {
+            return Run();
         }
     }
 }

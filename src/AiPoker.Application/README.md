@@ -22,6 +22,8 @@ Use cases, written as **one command or one query per action** on hoh-Architectur
 
 ## Folders
 
+Each use case has its own folder and namespace holding the command or query, its handler, its AutoValidator profile and any result or job-handler type that belongs to it, one type per file. For example `Tables/TakeSeat/` holds `TakeSeatCommand`, `TakeSeatCommandProfile` and `TakeSeatCommandHandler` in `AiPoker.Application.Tables.TakeSeat`. Shared code for an area (such as `TableWorkflow`) sits in the area folder.
+
 | Folder | Contents |
 |---|---|
 | `Common/` | Dispatcher, actor, results, the system-admin command policy, password rules |
