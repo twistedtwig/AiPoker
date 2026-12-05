@@ -2,6 +2,8 @@
 
 Run NuGet restores, dotnet build, etc. with -p:NuGetAudit=false
 
+Claude's builds go to `artifacts/claude/` (bin and obj per project), not the projects' own `bin/`/`obj/`: `Directory.Build.props` switches on artifacts output when `CLAUDECODE=1`. Those folders belong to the user's Visual Studio on Windows; never build into them or delete them.
+
 ## Code Conventions
 
 **C#:**
